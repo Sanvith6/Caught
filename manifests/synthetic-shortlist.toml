@@ -1,0 +1,8 @@
+schema_version = 1
+split = "validation"
+top_k = 1
+
+[[candidate]]
+name = "seed"
+source = "policies/seed.rs"
+sha256 = "71b04fbf67b29f3df886b895548642e685f70cc4173eb21e4c16f97214c60300"

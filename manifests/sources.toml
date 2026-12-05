@@ -1,0 +1,73 @@
+schema_version = 1
+
+# Full independent CloudPhysics VM captures; oracleGeneral has no read/write flag.
+[[source]]
+id = "cloudphysics-w105"
+group = "cloudphysics/w105"
+format = "oracle-general"
+address_unit = "sector"
+url = "https://ftp.pdl.cmu.edu/pub/datasets/twemcacheWorkload/fast23_glcache/cloudphysics/w105.oracleGeneral.bin.zst"
+sha256 = "f7a1c17a5842d0a6376aa73ac2af4aa41fc7c5253ddcc2ee31ccdf1650c77175"
+benchmark_role = "train block-I/O proxy"
+
+[[source]]
+id = "cloudphysics-w86"
+group = "cloudphysics/w86"
+format = "oracle-general"
+address_unit = "sector"
+url = "https://ftp.pdl.cmu.edu/pub/datasets/twemcacheWorkload/fast23_glcache/cloudphysics/w86.oracleGeneral.bin.zst"
+sha256 = "a040811f45429105839f82029788dad25ad75a3822965d0d2ae1938e25e83276"
+benchmark_role = "train block-I/O proxy"
+
+[[source]]
+id = "cloudphysics-w87"
+group = "cloudphysics/w87"
+format = "oracle-general"
+address_unit = "sector"
+url = "https://ftp.pdl.cmu.edu/pub/datasets/twemcacheWorkload/fast23_glcache/cloudphysics/w87.oracleGeneral.bin.zst"
+sha256 = "4d28371e807577cbbdb1fa951b77b65012de09dc210d2895fa618234691291a2"
+benchmark_role = "train block-I/O proxy"
+
+[[source]]
+id = "cloudphysics-w89"
+group = "cloudphysics/w89"
+format = "oracle-general"
+address_unit = "sector"
+url = "https://ftp.pdl.cmu.edu/pub/datasets/twemcacheWorkload/fast23_glcache/cloudphysics/w89.oracleGeneral.bin.zst"
+sha256 = "b63f7ea0221d8e8d129cba544f7e3417620b8697e6849b3e8f246f991c3741ae"
+benchmark_role = "validation block-I/O proxy"
+
+[[source]]
+id = "cloudphysics-w103"
+group = "cloudphysics/w103"
+format = "oracle-general"
+address_unit = "sector"
+url = "https://ftp.pdl.cmu.edu/pub/datasets/twemcacheWorkload/fast23_glcache/cloudphysics/w103.oracleGeneral.bin.zst"
+sha256 = "c0991613a9fbbda2212914b5eee9574abb359a36faaef41f3a4bfadbb3d38cc0"
+benchmark_role = "locked holdout block-I/O proxy; never benchmark before freeze"
+
+[[source]]
+id = "libcachesim-cloudphysics-sample-oracle"
+group = "cloudphysics/sample-vm"
+format = "oracle-general"
+address_unit = "sector"
+url = "https://raw.githubusercontent.com/1a1a11a/libCacheSim/9fb64effd98517b3939f64b1da806be0ade518fa/data/cloudPhysicsIO.oracleGeneral.bin"
+sha256 = "65438dd7b2d3dec7ffe8a5c9348045da92de3311f339b7b59c9a0a44e6050dea"
+bytes = 2732928
+upstream_revision = "9fb64effd98517b3939f64b1da806be0ade518fa"
+license_status = "redistribution terms not independently verified; local converter smoke test only"
+benchmark_role = "format verification only; not a performance corpus"
+documentation = "https://github.com/1a1a11a/libCacheSim#traces"
+
+[[source]]
+id = "libcachesim-cloudphysics-sample-csv"
+group = "cloudphysics/sample-vm"
+format = "cloudphysics-csv"
+address_unit = "sector"
+url = "https://raw.githubusercontent.com/1a1a11a/libCacheSim/9fb64effd98517b3939f64b1da806be0ade518fa/data/cloudPhysicsIO.csv"
+sha256 = "987ff2213050e47d24e8ba6e010d4b3127e51aafef6a76a8a6d43d13b9156fa1"
+bytes = 3116791
+upstream_revision = "9fb64effd98517b3939f64b1da806be0ade518fa"
+license_status = "redistribution terms not independently verified; local converter smoke test only"
+benchmark_role = "format verification only; not a performance corpus"
+documentation = "https://github.com/1a1a11a/libCacheSim#traces"

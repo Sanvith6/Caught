@@ -1,0 +1,196 @@
+use caught_verifier::cpu::thread_cpu_ns;
+use caught_verifier::lookup::LookupMode;
+use caught_verifier::policy::candidate::{replay_with_diagnostics, replay_with_lookup, ScanGuard};
+use caught_verifier::policy::dynamic::DynamicPolicy;
+use caught_verifier::policy::oracle::belady;
+use caught_verifier::policy::s3fifo::s3fifo;
+use caught_verifier::policy::sieve::{sieve, sieve_with_lookup};
+use caught_verifier::replay::lru;
+use caught_verifier::trace::Trace;
+use std::env;
+use std::path::Path;
+
+fn ratio_json(numerator: usize, denominator: usize) -> String {
+    if denominator == 0 {
+        "null".to_owned()
+    } else {
+        format!("{:.12}", numerator as f64 / denominator as f64)
+    }
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<String> = env::args().collect();
+    if args.get(1).is_some_and(|arg| arg == "bench") {
+        return bench(&args);
+    }
+    let (trace_path, mut dynamic, policies): (&str, Option<DynamicPolicy>, &[&str]) = if (args
+        .len()
+        == 3
+        || (args.len() == 5 && args[3] == "--percent"))
+        && args[1] == "baseline"
+    {
+        (
+            &args[2],
+            None,
+            &["belady", "lru", "sieve", "s3fifo", "scanguard"],
+        )
+    } else if args.len() == 6 && args[1] == "eval" && args[2] == "--policy" && args[4] == "--trace"
+    {
+        (
+            &args[5],
+            Some(DynamicPolicy::load(Path::new(&args[3]))?),
+            &["candidate"],
+        )
+    } else {
+        return Err("usage: verifier baseline TRACE.bin | verifier eval --policy POLICY.dll|POLICY.so --trace TRACE.bin".into());
+    };
+    let trace = Trace::read(Path::new(trace_path))?;
+    print!(
+        "{{\"schema_version\":2,\"unique_pages\":{},\"cells\":[",
+        trace.unique_pages
+    );
+    let mut first = true;
+    let percents: Vec<usize> = if args.len() == 5 && args[1] == "baseline" {
+        let percent = args[4].parse().map_err(|_| "invalid percent")?;
+        if ![1, 5, 15].contains(&percent) {
+            return Err("percent must be 1, 5, or 15".into());
+        }
+        vec![percent]
+    } else {
+        vec![1, 5, 15]
+    };
+    for percent in percents {
+        let capacity = trace.capacity(percent);
+        for &name in policies {
+            let (counts, diagnostics) = match name {
+                "belady" => (belady(&trace, capacity), None),
+                "lru" => (lru(&trace, capacity), None),
+                "sieve" => (sieve(&trace, capacity), None),
+                "s3fifo" => (s3fifo(&trace, capacity), None),
+                "candidate" => {
+                    let (counts, diagnostics) = replay_with_diagnostics(
+                        &trace,
+                        capacity,
+                        dynamic.as_mut().expect("eval policy loaded"),
+                    )?;
+                    (counts, Some(diagnostics))
+                }
+                _ => {
+                    let (counts, diagnostics) =
+                        replay_with_diagnostics(&trace, capacity, &mut ScanGuard)?;
+                    (counts, Some(diagnostics))
+                }
+            };
+            if !first {
+                print!(",");
+            }
+            first = false;
+            print!("{{\"policy\":\"{name}\",\"percent\":{percent},\"capacity\":{capacity},\"requests\":{},\"hits\":{},\"misses\":{},\"evictions\":{}", counts.requests, counts.hits, counts.misses, counts.evictions);
+            print!(
+                ",\"get_requests\":{},\"get_misses\":{},\"scan_requests\":{},\"scan_misses\":{},\"overall_miss_ratio\":{},\"get_miss_ratio\":{},\"scan_miss_ratio\":{}",
+                counts.ops.get_requests,
+                counts.ops.get_misses,
+                counts.ops.scan_requests,
+                counts.ops.scan_misses,
+                ratio_json(counts.misses, counts.requests),
+                ratio_json(counts.ops.get_misses, counts.ops.get_requests),
+                ratio_json(counts.ops.scan_misses, counts.ops.scan_requests),
+            );
+            if let Some(diagnostics) = diagnostics {
+                print!(
+                    ",\"bypasses\":{},\"scan_bypasses\":{},\"get_bypasses\":{},\"scan_bypass_rate_on_scan\":{},\"scan_bypass_rate_on_get\":{},\"forced_evictions\":{},\"max_probes\":{},\"hot_path_allocations\":{}",
+                    diagnostics.bypasses,
+                    diagnostics.scan_bypasses,
+                    diagnostics.get_bypasses,
+                    ratio_json(diagnostics.scan_bypasses, counts.ops.scan_requests),
+                    ratio_json(diagnostics.get_bypasses, counts.ops.get_requests),
+                    diagnostics.forced_evictions,
+                    diagnostics.max_probes,
+                    diagnostics.hot_path_allocations,
+                );
+            }
+            print!("}}");
+        }
+    }
+    println!("]}}");
+    Ok(())
+}
+
+fn bench(args: &[String]) -> Result<(), String> {
+    if ![12, 14].contains(&args.len())
+        || args[2] != "--policy"
+        || args[4] != "--trace"
+        || args[6] != "--percent"
+        || args[8] != "--lookup"
+        || args[10] != "--library"
+        || (args.len() == 14 && args[12] != "--repeats")
+    {
+        return Err("usage: verifier bench --policy sieve|candidate --trace TRACE --percent 1|5|15 --lookup dense|resident --library POLICY.dll|POLICY.so|- [--repeats N]".into());
+    }
+    let percent: usize = args[7].parse().map_err(|_| "invalid percent")?;
+    if ![1, 5, 15].contains(&percent) {
+        return Err("percent must be 1, 5, or 15".into());
+    }
+    let lookup = match args[9].as_str() {
+        "dense" => LookupMode::Dense,
+        "resident" => LookupMode::Resident,
+        _ => return Err("lookup must be dense or resident".into()),
+    };
+    let trace = Trace::read(Path::new(&args[5]))?;
+    let capacity = trace.capacity(percent);
+    let repeats: usize = if args.len() == 14 {
+        args[13].parse().map_err(|_| "invalid repeats")?
+    } else {
+        1
+    };
+    if !(1..=10_000).contains(&repeats) {
+        return Err("repeats out of bounds".into());
+    }
+    let mut dynamic = if args[3] == "candidate" {
+        Some(DynamicPolicy::load(Path::new(&args[11]))?)
+    } else {
+        None
+    };
+    let start = thread_cpu_ns()?;
+    let mut misses = 0;
+    let mut probes = 0;
+    let mut allocations = 0;
+    for _ in 0..repeats {
+        let (counts, trial_probes, trial_allocations) = match args[3].as_str() {
+            "sieve" => (sieve_with_lookup(&trace, capacity, lookup), 0, 0),
+            "candidate" => {
+                let (counts, diagnostics) = replay_with_lookup(
+                    &trace,
+                    capacity,
+                    dynamic.as_mut().expect("candidate loaded"),
+                    lookup,
+                )?;
+                (
+                    counts,
+                    diagnostics.max_probes,
+                    diagnostics.hot_path_allocations,
+                )
+            }
+            _ => return Err("policy must be sieve or candidate".into()),
+        };
+        misses = counts.misses;
+        probes = probes.max(trial_probes);
+        allocations += trial_allocations;
+    }
+    let elapsed = thread_cpu_ns()?
+        .checked_sub(start)
+        .ok_or("CPU clock moved backward")?;
+    println!(
+        "{{\"schema_version\":1,\"policy\":\"{}\",\"lookup\":\"{}\",\"percent\":{},\"capacity\":{},\"requests\":{},\"repeats\":{},\"misses\":{},\"cpu_ns\":{},\"ns_per_request\":{:.9},\"max_probes\":{},\"hot_path_allocations\":{}}}",
+        args[3], args[9], percent, capacity, trace.requests.len(), repeats, misses, elapsed,
+        elapsed as f64 / (trace.requests.len() * repeats) as f64, probes, allocations
+    );
+    Ok(())
+}
+
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("{error}");
+        std::process::exit(2);
+    }
+}

@@ -147,6 +147,9 @@ fn check_expr(
                             | "is_sequential"
                             | "stride_run"
                             | "fill_ratio_pct"
+                            | "prefix_depth"
+                            | "prompt_blocks"
+                            | "prefill_cost_bucket"
                     ));
             if allowed {
                 Ok(())

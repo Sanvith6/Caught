@@ -18,6 +18,9 @@ pub struct AccessContext {
     pub is_sequential: bool,
     pub stride_run: u8,
     pub fill_ratio_pct: u8,
+    pub prefix_depth: u16,
+    pub prompt_blocks: u16,
+    pub prefill_cost_bucket: u8,
 }
 
 pub type PageMeta = u64;
@@ -248,6 +251,9 @@ pub fn replay_with_lookup<P: CandidatePolicy>(
                 is_sequential: sequential,
                 stride_run,
                 fill_ratio_pct,
+                prefix_depth: 0,
+                prompt_blocks: 0,
+                prefill_cost_bucket: 0,
             };
             policy.on_hit(&mut state, &mut meta[slot], tier[slot], context);
             continue;
@@ -258,12 +264,16 @@ pub fn replay_with_lookup<P: CandidatePolicy>(
             is_sequential: sequential,
             stride_run,
             fill_ratio_pct,
+            prefix_depth: 0,
+            prompt_blocks: 0,
+            prefill_cost_bucket: 0,
         };
         let admit_tier = policy.admit(&mut state, context);
         if admit_tier == 0 {
             diagnostics.bypasses += 1;
             diagnostics.scan_bypasses += usize::from(request.op_hint == 2);
             diagnostics.get_bypasses += usize::from(request.op_hint == 1);
+            ghosts.insert(id, clock);
             continue;
         }
         let small_pct = if state.regs[7] == 0 {
@@ -281,7 +291,8 @@ pub fn replay_with_lookup<P: CandidatePolicy>(
             let mut last = NONE;
             let mut last_from_small = false;
             let mut probes = 0usize;
-            let mut evict_from_small = small_len > 0 && (small_len >= small_target || main_len == 0);
+            let mut evict_from_small =
+                small_len > 0 && (small_len >= small_target || main_len == 0);
             for _ in 0..16 {
                 probes += 1;
                 if evict_from_small && small_len > 0 {

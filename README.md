@@ -23,3 +23,18 @@ The JSON baseline command reports all five policies at 1%, 5%, and 15% of unique
 The validator constrains source compiled by policy-build. The eval command loads native libraries into the verifier process; use libraries produced by policy-build. Process isolation and authenticated build artifacts remain release-qualification work.
 
 Public trace normalization, the lineage-isolated synthetic corpus, and the pinned OpenEvolve Tier 1 runner are documented in [corpora.md](docs/corpora.md). Generate `manifests/splits.toml` with `uv run --frozen python -m pipeline.split --corpus synthetic-multi --out-root target/corpus --manifest manifests/splits.toml --requests 30000`, then run `uv run --frozen python -m pipeline.run_evolve --mock` for the offline accepted/rejected mutation check.
+
+## Live vLLM V1 Benchmark (Tesla T4, Zero vLLM Fork)
+
+Verified on Google Colab Tesla T4 (`vllm==0.19.0`, `Qwen/Qwen2.5-1.5B-Instruct`, `num_gpu_blocks_override=680`, 200-request scan-pollution workload `target/scan_pollution_200.kvbin` via `integrations/vllm_v1_caught_queue.py`, zero vLLM fork):
+
+| Metric | Stock vLLM V1 | Caught-KV vLLM |
+| :--- | :---: | :---: |
+| **Prefix Cache Hit Rate (%)** | 27.01% | **48.50%** |
+| **Cached Tokens** | 59,888 / 221,696 | **107,520 / 221,696** |
+| **Mean TTFT (ms)** | 125.10 ms | **97.29 ms** |
+| **P95 TTFT (ms)** | **192.86 ms** | 200.76 ms |
+| **Total Prefill Time (s)** | 25.02 s | **19.46 s** |
+| **Speedup vs. Stock vLLM V1** | — | **+22.23%** |
+
+Offline Mooncake FAST'25 Holdout & `caught compile` benchmarks are also included in `benchmarks/`.

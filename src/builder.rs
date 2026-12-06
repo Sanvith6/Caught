@@ -16,6 +16,9 @@ pub struct AccessContext {
     pub is_sequential: bool,
     pub stride_run: u8,
     pub fill_ratio_pct: u8,
+    pub prefix_depth: u16,
+    pub prompt_blocks: u16,
+    pub prefill_cost_bucket: u8,
 }
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo<'_>) -> ! { loop { core::hint::spin_loop(); } }

@@ -23,6 +23,52 @@ fn run() -> Result<(), String> {
     if args.get(1).is_some_and(|arg| arg == "bench") {
         return bench(&args);
     }
+    if args.len() == 3 && args[1] == "kv-baseline" {
+        let trace = caught_verifier::kv::KvTrace::load(Path::new(&args[2]))
+            .unwrap_or_else(|e| panic!("{e}"));
+        let mut cells = Vec::new();
+        for pct in [5usize, 10, 20] {
+            for res in [
+                caught_verifier::kv::replay_vllm_lru(&trace, pct),
+                caught_verifier::kv::replay_s3fifo(&trace, pct),
+                caught_verifier::kv::replay_oracle_min(&trace, pct),
+            ] {
+                cells.push(format!(
+                    "{{\"policy\":\"{}\",\"percent\":{},\"capacity\":{},\"requests\":{},\"total_blocks\":{},\"block_hits\":{},\"block_hit_rate_pct\":{:.4},\"prefill_cost_saved_pct\":{:.4}}}",
+                    res.policy, res.percent, res.capacity, res.requests, res.total_blocks, res.block_hits, res.block_hit_rate_pct, res.prefill_cost_saved_pct
+                ));
+            }
+        }
+        println!(
+            "{{\"unique_blocks\":{},\"cells\":[{}]}}",
+            trace.unique_blocks,
+            cells.join(",")
+        );
+        return Ok(());
+    }
+    if args.len() >= 4 && args[1] == "kv-eval" {
+        let mut pol = DynamicPolicy::load(Path::new(&args[2]))?;
+        let trace = caught_verifier::kv::KvTrace::load(Path::new(&args[3]))?;
+        let percents: Vec<usize> = if args.len() == 5 {
+            vec![args[4].parse().map_err(|_| "bad percent".to_string())?]
+        } else {
+            vec![5, 10, 20]
+        };
+        let mut cells = Vec::new();
+        for pct in percents {
+            let (res, allocs) = caught_verifier::kv::replay_kv_candidate(&trace, pct, &mut pol);
+            cells.push(format!(
+                "{{\"policy\":\"{}\",\"percent\":{},\"capacity\":{},\"requests\":{},\"total_blocks\":{},\"block_hits\":{},\"block_hit_rate_pct\":{:.4},\"prefill_cost_saved_pct\":{:.4},\"hot_path_allocations\":{}}}",
+                res.policy, res.percent, res.capacity, res.requests, res.total_blocks, res.block_hits, res.block_hit_rate_pct, res.prefill_cost_saved_pct, allocs
+            ));
+        }
+        println!(
+            "{{\"unique_blocks\":{},\"cells\":[{}]}}",
+            trace.unique_blocks,
+            cells.join(",")
+        );
+        return Ok(());
+    }
     let (trace_path, mut dynamic, policies): (&str, Option<DynamicPolicy>, &[&str]) = if (args
         .len()
         == 3

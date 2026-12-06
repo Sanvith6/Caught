@@ -1,6 +1,7 @@
 pub mod allocation;
 pub mod builder;
 pub mod cpu;
+pub mod kv;
 pub mod lookup;
 pub mod policy;
 pub mod replay;

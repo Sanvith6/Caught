@@ -60,6 +60,9 @@ fn scanguard_marks_hit_and_ages_once() {
         is_sequential: false,
         stride_run: 0,
         fill_ratio_pct: 100,
+        prefix_depth: 0,
+        prompt_blocks: 0,
+        prefill_cost_bucket: 0,
     };
     policy.on_hit(&mut state, &mut meta, 1, context);
     assert_eq!(policy.small_step(&mut state, &mut meta), 1);

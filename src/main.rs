@@ -46,6 +46,67 @@ fn run() -> Result<(), String> {
         );
         return Ok(());
     }
+    if args.len() >= 5 && args[1] == "kv-bench" {
+        let mut pol = DynamicPolicy::load(Path::new(&args[2]))?;
+        let trace = caught_verifier::kv::KvTrace::load(Path::new(&args[3]))?;
+        let pct: usize = args[4].parse().map_err(|_| "bad percent".to_string())?;
+        let trials: usize = if args.len() >= 6 {
+            args[5].parse().map_err(|_| "bad trials".to_string())?
+        } else {
+            20
+        };
+        let _ = caught_verifier::kv::replay_kv_candidate(&trace, pct, &mut pol);
+        let _ = caught_verifier::kv::replay_vllm_lru(&trace, pct);
+        let _ = caught_verifier::kv::replay_s3fifo(&trace, pct);
+        let mut cand_ns = Vec::with_capacity(trials);
+        let mut lru_ns = Vec::with_capacity(trials);
+        let mut s3_ns = Vec::with_capacity(trials);
+        for t in 0..trials {
+            if t % 2 == 0 {
+                let t0 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_kv_candidate(&trace, pct, &mut pol);
+                cand_ns.push(t0.elapsed().as_nanos() as f64);
+                let t1 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_vllm_lru(&trace, pct);
+                lru_ns.push(t1.elapsed().as_nanos() as f64);
+                let t2 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_s3fifo(&trace, pct);
+                s3_ns.push(t2.elapsed().as_nanos() as f64);
+            } else {
+                let t2 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_s3fifo(&trace, pct);
+                s3_ns.push(t2.elapsed().as_nanos() as f64);
+                let t1 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_vllm_lru(&trace, pct);
+                lru_ns.push(t1.elapsed().as_nanos() as f64);
+                let t0 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_kv_candidate(&trace, pct, &mut pol);
+                cand_ns.push(t0.elapsed().as_nanos() as f64);
+            }
+        }
+        let median = |v: &mut Vec<f64>| {
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            v[v.len() / 2]
+        };
+        let cm = median(&mut cand_ns);
+        let lm = median(&mut lru_ns);
+        let sm = median(&mut s3_ns);
+        let tb = trace.total_blocks.max(1) as f64;
+        println!(
+            "{{\"trials\":{},\"total_blocks\":{},\"cand_ms\":{:.3},\"lru_ms\":{:.3},\"s3fifo_ms\":{:.3},\"cand_ns_per_block\":{:.2},\"lru_ns_per_block\":{:.2},\"s3fifo_ns_per_block\":{:.2},\"ratio_vs_lru\":{:.4},\"ratio_vs_s3fifo\":{:.4}}}",
+            trials,
+            trace.total_blocks,
+            cm / 1e6,
+            lm / 1e6,
+            sm / 1e6,
+            cm / tb,
+            lm / tb,
+            sm / tb,
+            cm / lm.max(1.0),
+            cm / sm.max(1.0)
+        );
+        return Ok(());
+    }
     if args.len() >= 4 && args[1] == "kv-eval" {
         let mut pol = DynamicPolicy::load(Path::new(&args[2]))?;
         let trace = caught_verifier::kv::KvTrace::load(Path::new(&args[3]))?;
@@ -66,6 +127,67 @@ fn run() -> Result<(), String> {
             "{{\"unique_blocks\":{},\"cells\":[{}]}}",
             trace.unique_blocks,
             cells.join(",")
+        );
+        return Ok(());
+    }
+    if args.len() >= 5 && args[1] == "kv-bench" {
+        let mut pol = DynamicPolicy::load(Path::new(&args[2]))?;
+        let trace = caught_verifier::kv::KvTrace::load(Path::new(&args[3]))?;
+        let pct: usize = args[4].parse().map_err(|_| "bad percent".to_string())?;
+        let trials: usize = if args.len() >= 6 {
+            args[5].parse().map_err(|_| "bad trials".to_string())?
+        } else {
+            20
+        };
+        let _ = caught_verifier::kv::replay_kv_candidate(&trace, pct, &mut pol);
+        let _ = caught_verifier::kv::replay_vllm_lru(&trace, pct);
+        let _ = caught_verifier::kv::replay_s3fifo(&trace, pct);
+        let mut cand_ns = Vec::with_capacity(trials);
+        let mut lru_ns = Vec::with_capacity(trials);
+        let mut s3_ns = Vec::with_capacity(trials);
+        for t in 0..trials {
+            if t % 2 == 0 {
+                let t0 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_kv_candidate(&trace, pct, &mut pol);
+                cand_ns.push(t0.elapsed().as_nanos() as f64);
+                let t1 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_vllm_lru(&trace, pct);
+                lru_ns.push(t1.elapsed().as_nanos() as f64);
+                let t2 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_s3fifo(&trace, pct);
+                s3_ns.push(t2.elapsed().as_nanos() as f64);
+            } else {
+                let t2 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_s3fifo(&trace, pct);
+                s3_ns.push(t2.elapsed().as_nanos() as f64);
+                let t1 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_vllm_lru(&trace, pct);
+                lru_ns.push(t1.elapsed().as_nanos() as f64);
+                let t0 = std::time::Instant::now();
+                let _ = caught_verifier::kv::replay_kv_candidate(&trace, pct, &mut pol);
+                cand_ns.push(t0.elapsed().as_nanos() as f64);
+            }
+        }
+        let median = |v: &mut Vec<f64>| {
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            v[v.len() / 2]
+        };
+        let cm = median(&mut cand_ns);
+        let lm = median(&mut lru_ns);
+        let sm = median(&mut s3_ns);
+        let tb = trace.total_blocks.max(1) as f64;
+        println!(
+            "{{\"trials\":{},\"total_blocks\":{},\"cand_ms\":{:.3},\"lru_ms\":{:.3},\"s3fifo_ms\":{:.3},\"cand_ns_per_block\":{:.2},\"lru_ns_per_block\":{:.2},\"s3fifo_ns_per_block\":{:.2},\"ratio_vs_lru\":{:.4},\"ratio_vs_s3fifo\":{:.4}}}",
+            trials,
+            trace.total_blocks,
+            cm / 1e6,
+            lm / 1e6,
+            sm / 1e6,
+            cm / tb,
+            lm / tb,
+            sm / tb,
+            cm / lm.max(1.0),
+            cm / sm.max(1.0)
         );
         return Ok(());
     }

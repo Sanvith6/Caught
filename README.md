@@ -1,4 +1,4 @@
-﻿# Caught cache policy discovery
+# Caught cache policy discovery
 
 The verifier reads fixed 21-byte little-endian block requests and reports the diagnostic Belady MIN oracle alongside LRU, SIEVE, S3-FIFO, and ScanGuard. Each record contains timestamp (u64), key (u64), size (u32, exactly 4096), and hint (u8, 0 unknown, 1 GET, 2 scan, 3 compaction). Timestamps must be nondecreasing.
 
@@ -26,15 +26,24 @@ Public trace normalization, the lineage-isolated synthetic corpus, and the pinne
 
 ## Live vLLM V1 Benchmark (Tesla T4, Zero vLLM Fork)
 
-Verified on Google Colab Tesla T4 (`vllm==0.19.0`, `Qwen/Qwen2.5-1.5B-Instruct`, `num_gpu_blocks_override=680`, 200-request scan-pollution workload `target/scan_pollution_200.kvbin` via `integrations/vllm_v1_caught_queue.py`, zero vLLM fork):
+Verified on Google Colab Tesla T4 (`vllm==0.19.0`, `Qwen/Qwen2.5-1.5B-Instruct`, `num_gpu_blocks_override=680`, 200-request scan-pollution workload `target/scan_pollution_200.kvbin` via `integrations/vllm_v1_caught_queue.py` backed by `crates/caught-kv-pyo3`, zero vLLM fork):
 
-| Metric | Stock vLLM V1 | Caught-KV vLLM |
-| :--- | :---: | :---: |
-| **Prefix Cache Hit Rate (%)** | 27.01% | **48.50%** |
-| **Cached Tokens** | 59,888 / 221,696 | **107,520 / 221,696** |
-| **Mean TTFT (ms)** | 125.10 ms | **97.29 ms** |
-| **P95 TTFT (ms)** | **192.86 ms** | 200.76 ms |
-| **Total Prefill Time (s)** | 25.02 s | **19.46 s** |
-| **Speedup vs. Stock vLLM V1** | — | **+22.23%** |
+| Metric | Stock vLLM V1 (LRU) | Pure-Python ARC (`OrderedDict`) | Caught-PyO3 vLLM |
+| :--- | :---: | :---: | :---: |
+| **Prefix Cache Hit Rate (%)** | 27.01% | **50.40%** | 48.50% |
+| **Cached Tokens** | 59,888 / 221,696 | **111,728 / 221,696** | 107,520 / 221,696 |
+| **Mean TTFT (ms)** | 112.42 ms | **83.03 ms** | 87.28 ms |
+| **P95 TTFT (ms)** | **168.78 ms** | 169.73 ms | 174.84 ms |
+| **Total Prefill Time (s)** | 22.49 s | **16.61 s** | 17.46 s |
+| **Speedup vs. Stock** | — | **+26.15%** | **+22.36%** |
+
+Note: Caught-PyO3 delivers a **+22.36%** total prefill speedup over Stock vLLM V1 (LRU), while CPython's C-backed `OrderedDict` ARC (`benchmarks/arc_baseline_queue.py`) edges it out on this synthetic scan-pollution workload (+26.15%, 50.40% hit rate).
+
+### Local 4-Way Queue Overhead (`scan_pollution_200.kvbin`, 100× loop, `cap=680`)
+
+- **Stock `FreeKVCacheBlockQueue` (LRU):** `26.86 µs/req` (`25.87%` hit)
+- **`PurePythonARCFreeBlockQueue` (ARC):** `51.60 µs/req` (`49.60%` hit)
+- **`CaughtKVFreeBlockQueue` (`ctypes`):** `412.24 µs/req` (`47.69%` hit)
+- **`CaughtKVFreeBlockQueue` (`PyO3` native):** `74.80 µs/req` (`47.69%` hit, **5.51× faster** than `ctypes`)
 
 Offline Mooncake FAST'25 Holdout & `caught compile` benchmarks are also included in `benchmarks/`.

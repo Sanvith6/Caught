@@ -14,16 +14,47 @@ if str(ROOT / "bindings" / "python") not in sys.path:
 
 from caught_kv import AccessContext, CaughtKvPolicy  # noqa: E402
 
+try:
+    from caught_kv_pyo3 import NativeCaughtQueue  # type: ignore
+except ImportError:
+    NativeCaughtQueue = None
+
+
+def _hash_u64(bhash: object) -> int | None:
+    if bhash is None:
+        return None
+    if isinstance(bhash, int):
+        return bhash & 0xFFFFFFFFFFFFFFFF
+    return hash(bhash) & 0xFFFFFFFFFFFFFFFF
+
 
 class CaughtKVFreeBlockQueue:
     """Drop-in replacement for vLLM V1's FreeKVCacheBlockQueue."""
 
-    def __init__(self, blocks: Iterable[object], library_path: str | Path, total_blocks: int | None = None) -> None:
-        self.policy = CaughtKvPolicy(library_path)
+    def __init__(
+        self,
+        blocks: Iterable[object],
+        library_path: str | Path,
+        total_blocks: int | None = None,
+        use_pyo3: bool = True,
+        small_pct_override: int | None = None,
+    ) -> None:
         init_blocks = list(blocks)
         self.total_blocks = total_blocks if total_blocks is not None else max(len(init_blocks), 1)
-        self.ghost_cap = self.total_blocks
+        self._native = None
 
+        if use_pyo3 and NativeCaughtQueue is not None:
+            self._blocks_by_id: dict[int, object] = {blk.block_id: blk for blk in init_blocks}
+            self._native = NativeCaughtQueue(
+                str(library_path),
+                [blk.block_id for blk in init_blocks],
+                self.total_blocks,
+                small_pct_override,
+            )
+            return
+
+        self.policy = CaughtKvPolicy(library_path)
+        self.ghost_cap = self.total_blocks
         self.bypass_q: deque[object] = deque()
         self.small_q: OrderedDict[int, object] = OrderedDict()
         self.main_q: OrderedDict[int, object] = OrderedDict()
@@ -32,17 +63,35 @@ class CaughtKVFreeBlockQueue:
         self.tier: dict[int, int] = {}
         self.resident_state: dict[object, tuple[ctypes.c_uint64, int]] = {}
         self.has_evicted = False
-        self.total_admits = 0
-        self.bypass_count = 0
-        self.ghost_hits = 0
-        self.small_promotions = 0
+        self._total_admits = 0
+        self._bypass_count = 0
+        self._ghost_hits = 0
+        self._small_promotions = 0
 
         for blk in init_blocks:
             self.bypass_q.append(blk)
             self.tier[blk.block_id] = 0
 
     @property
+    def total_admits(self) -> int:
+        return self._native.telemetry()[0] if self._native is not None else self._total_admits
+
+    @property
+    def bypass_count(self) -> int:
+        return self._native.telemetry()[1] if self._native is not None else self._bypass_count
+
+    @property
+    def ghost_hits(self) -> int:
+        return self._native.telemetry()[2] if self._native is not None else self._ghost_hits
+
+    @property
+    def small_promotions(self) -> int:
+        return self._native.telemetry()[3] if self._native is not None else self._small_promotions
+
+    @property
     def num_free_blocks(self) -> int:
+        if self._native is not None:
+            return self._native.num_free_blocks()
         return len(self.bypass_q) + len(self.small_q) + len(self.main_q)
 
     def _ctx(
@@ -73,6 +122,12 @@ class CaughtKVFreeBlockQueue:
         self.ghost_ring[bhash] = None
 
     def append(self, block: object, prefix_depth: int = 0, prompt_blocks: int = 0) -> None:
+        if self._native is not None:
+            bid = block.block_id
+            self._blocks_by_id[bid] = block
+            self._native.append_id(bid, _hash_u64(getattr(block, "block_hash", None)), prefix_depth, prompt_blocks)
+            return
+
         bid = block.block_id
         bhash = getattr(block, "block_hash", None)
         if bhash is None:
@@ -95,13 +150,13 @@ class CaughtKVFreeBlockQueue:
         ghost_hit = bhash in self.ghost_ring
         if ghost_hit:
             del self.ghost_ring[bhash]
-            self.ghost_hits += 1
+            self._ghost_hits += 1
 
         ctx = self._ctx(block, ghost_hit, prefix_depth, prompt_blocks)
-        self.total_admits += 1
+        self._total_admits += 1
         admit_tier = self.policy.admit(ctx)
         if admit_tier == 0:
-            self.bypass_count += 1
+            self._bypass_count += 1
             self._record_ghost(bhash)
             self.bypass_q.appendleft(block)
             self.tier[bid] = 0
@@ -122,12 +177,40 @@ class CaughtKVFreeBlockQueue:
 
     def append_n(self, blocks: Iterable[object]) -> None:
         blist = list(blocks)
+        if self._native is not None:
+            ids = []
+            hashes = []
+            for blk in blist:
+                bid = blk.block_id
+                self._blocks_by_id[bid] = blk
+                ids.append(bid)
+                hashes.append(_hash_u64(getattr(blk, "block_hash", None)))
+            self._native.append_n_ids(ids, hashes)
+            return
+
         n = len(blist)
         for idx, blk in enumerate(blist):
             # vLLM frees in reverse order (leaf first), so depth = n - 1 - idx
             self.append(blk, prefix_depth=max(0, n - 1 - idx), prompt_blocks=n)
 
+    def prepend_n(self, blocks: Iterable[object]) -> None:
+        blist = list(blocks)
+        if self._native is not None:
+            ids = []
+            for blk in blist:
+                self._blocks_by_id[blk.block_id] = blk
+                ids.append(blk.block_id)
+            self._native.prepend_n_ids(ids)
+            return
+        for blk in reversed(blist):
+            self.bypass_q.appendleft(blk)
+            self.tier[blk.block_id] = 0
+
     def remove(self, block: object) -> None:
+        if self._native is not None:
+            self._native.remove_id(block.block_id, _hash_u64(getattr(block, "block_hash", None)))
+            return
+
         bid = block.block_id
         t = self.tier.get(bid, 0)
         if t == 1 and bid in self.small_q:
@@ -142,6 +225,9 @@ class CaughtKVFreeBlockQueue:
             self.bypass_q.remove(block)
 
     def popleft(self) -> object:
+        if self._native is not None:
+            return self._blocks_by_id[self._native.popleft_id()]
+
         if self.bypass_q:
             blk = self.bypass_q.popleft()
             self.tier.pop(blk.block_id, None)
@@ -160,7 +246,7 @@ class CaughtKVFreeBlockQueue:
                 last_blk, last_from_small = blk, True
                 m = self.meta.setdefault(bid, ctypes.c_uint64(0))
                 if self.policy.small_step(m) == 1:
-                    self.small_promotions += 1
+                    self._small_promotions += 1
                     m.value = 0
                     self.main_q[bid] = blk
                     self.tier[bid] = 2
@@ -205,7 +291,11 @@ class CaughtKVFreeBlockQueue:
         raise IndexError("popleft from empty CaughtKVFreeBlockQueue")
 
     def popleft_n(self, n: int) -> list[object]:
+        if self._native is not None:
+            return [self._blocks_by_id[bid] for bid in self._native.popleft_n_ids(n)]
         return [self.popleft() for _ in range(n)]
 
     def get_all_free_blocks(self) -> list[object]:
+        if self._native is not None:
+            return [self._blocks_by_id[bid] for bid in self._native.get_all_free_block_ids()]
         return list(self.bypass_q) + list(self.small_q.values()) + list(self.main_q.values())

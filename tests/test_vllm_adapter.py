@@ -73,6 +73,40 @@ class TestCaughtKVFreeBlockQueue(unittest.TestCase):
         q.append_n(tail_blocks)
         self.assertGreater(q.bypass_count, 0)
 
+    def test_pyo3_active_and_ctypes_fallback(self) -> None:
+        lib_path = ROOT / "target" / "finalist_kv.dll"
+        if not lib_path.exists():
+            lib_path = ROOT / "target" / "finalist_kv.so"
+        for use_pyo3 in (True, False):
+            blocks = [MockKVCacheBlock(block_id=i, block_hash=None) for i in range(10)]
+            q = CaughtKVFreeBlockQueue(blocks, lib_path, total_blocks=10, use_pyo3=use_pyo3)
+            self.assertEqual(q._native is not None, use_pyo3)
+            used = q.popleft_n(10)
+            for blk in used:
+                blk.block_hash = 500 + blk.block_id
+            q.append_n(used)
+            for _ in range(2):
+                q.remove(used[0])
+                q.append(used[0])
+            _ = q.popleft_n(10)
+            self.assertGreater(q.small_promotions, 0)
+
+    def test_arc_baseline_queue(self) -> None:
+        from benchmarks.arc_baseline_queue import PurePythonARCFreeBlockQueue
+
+        blocks = [MockKVCacheBlock(block_id=i, block_hash=None) for i in range(10)]
+        q = PurePythonARCFreeBlockQueue(blocks, total_blocks=10)
+        self.assertEqual(q.num_free_blocks, 10)
+        used = q.popleft_n(5)
+        for blk in used:
+            blk.block_hash = 200 + blk.block_id
+        q.append_n(used)
+        self.assertEqual(q.num_free_blocks, 10)
+        q.remove(used[0])
+        self.assertEqual(q.num_free_blocks, 9)
+        q.append(used[0])
+        self.assertEqual(q.num_free_blocks, 10)
+
 
 if __name__ == "__main__":
     unittest.main()

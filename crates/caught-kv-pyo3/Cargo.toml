@@ -1,0 +1,12 @@
+[package]
+name = "caught-kv-pyo3"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "caught_kv_pyo3"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module"] }
+libloading = "0.8"

@@ -59,6 +59,8 @@ def _run_arm(mode: str, tel_path: str) -> dict:
     os.environ["CAUGHT_DP_EPOCH_MS"] = "550"
     os.environ["CAUGHT_DP_MAX_EPSILON"] = "50.0"
     os.environ["CAUGHT_TELEMETRY_OUT"] = tel_path
+    if mode != "stock_vllm" and not os.environ.get("CAUGHT_TELEMETRY_PATH"):
+        os.environ["CAUGHT_TELEMETRY_PATH"] = "/tmp/snap_55_live.json"
 
     from vllm import LLM, SamplingParams, TokensPrompt
 
@@ -86,6 +88,13 @@ def _run_arm(mode: str, tel_path: str) -> dict:
 
     outs4a = llm.generate(batch_prompts, batch_sps, use_tqdm=False)
     outputs_4a = [list(o.outputs[0].token_ids) for o in outs4a]
+    post_4a_snap = {}
+    snap_env = os.environ.get("CAUGHT_TELEMETRY_PATH")
+    if mode == "caught_oblivious" and snap_env:
+        time.sleep(0.6)
+        llm.generate([TokensPrompt(prompt_token_ids=[1500 + j for j in range(255)], cache_salt="warmup")], SamplingParams(max_tokens=1, temperature=0.0), use_tqdm=False)
+        if Path(snap_env).exists():
+            post_4a_snap = json.loads(Path(snap_env).read_text())
 
     # --- Test 4B: Loaded 6-Tenant Live GPU Prime+Probe Attack ---
     sp1 = SamplingParams(max_tokens=1, temperature=0.0)
@@ -159,6 +168,7 @@ def _run_arm(mode: str, tel_path: str) -> dict:
         "mi_mm": _mi_bits(secrets[4:], obs[4:]),
         "cls5_pct": _5cls_acc(secrets, obs),
         "honest_hit_pct": 100.0 * honest_hits / max(1, honest_total),
+        "post_4a_snap": post_4a_snap,
         "tel": tel,
     }
 
@@ -188,8 +198,9 @@ def main() -> None:
             f"[Live Test 4B 6-Tenant {mode:16s}] R2_all={r['r2_all']:.3f} R2_post={r['r2_post']:.3f} "
             f"GT_R2_all={r['gt_r2_all']:.3f} GT_R2_post={r['gt_r2_post']:.3f} MI_mm={r['mi_mm']:.3f} "
             f"5-Cls%={r['cls5_pct']:.1f}% honest_hit%={r['honest_hit_pct']:.2f}% "
-            f"locked={tel.get('sentinel_locked_tenants', 0)} sync={tel.get('sync_cross_evictions', 0)} "
-            f"emerg={tel.get('emergency_evictions', 0)}"
+            f"locked={tel['sentinel_locked_tenants'] if tel else 0} "
+            f"sync={tel['sync_cross_tenant_evictions'] if tel else 0} "
+            f"emerg={tel['emergency_cross_evictions'] if tel else 0}"
         )
         if mode == "caught_oblivious":
             print("  sentinel_tenants:", tel.get("sentinel_tenants", {}), flush=True)

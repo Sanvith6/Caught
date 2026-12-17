@@ -15,3 +15,4 @@ target/
 *.kvbin
 benchmarks/tel_*.json
 benchmarks/sprint5_arm_*.json
+artifacts/

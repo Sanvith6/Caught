@@ -253,7 +253,7 @@ class TestSprint55RedTeam(unittest.TestCase):
         sybils_locked = tel.get("sentinel_locked_tenants", 0)
         print(
             f"\n[Attack 3 Sybil 6-Accounts] max_sum_leases={max_sum_leases}<=208? "
-            f"Sync={tel.get('sync_cross_evictions', 0)} Emerg={tel.get('emergency_evictions', 0)} "
+            f"Sync={tel['sync_cross_tenant_evictions']} Emerg={tel['emergency_cross_evictions']} "
             f"pooled_R2_all={r2_all:.3f} pooled_MI_mm={mi_mm:.3f} 5-Cls%={acc:.1f}% sybils_locked={sybils_locked}/6"
         )
 

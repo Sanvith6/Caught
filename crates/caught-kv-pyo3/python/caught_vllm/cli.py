@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import argparse
 import importlib.metadata
 import json
 import os
+import re
 import sys
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -138,6 +141,137 @@ def main() -> None:
     report, code = run_check()
     print(json.dumps(report, indent=2))
     sys.exit(code)
+
+
+_PROM_LINE_RE = re.compile(
+    r"^(caught_oblivious_[a-z0-9_]+)(?:\{([^}]*)\})?\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)$"
+)
+
+
+def parse_prometheus_text(text: str) -> dict[str, Any]:
+    """Parse caught_oblivious_* Prometheus exposition text into a normalized snapshot dict."""
+    snap: dict[str, Any] = {
+        "mode": "oblivious",
+        "total_blocks": 0,
+        "dp_epochs_total": 0,
+        "active_tenants": 0,
+        "locked_tenants": 0,
+        "sum_leases_blocks": 0,
+        "fail_closed_fallbacks": 0,
+        "sync_fallbacks": 0,
+        "emergency_fallbacks": 0,
+        "lock_reasons": {},
+    }
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = _PROM_LINE_RE.match(line)
+        if not m:
+            continue
+        name, labels_str, val_str = m.group(1), m.group(2) or "", m.group(3)
+        val = int(float(val_str))
+        if name == "caught_oblivious_dp_epochs_total":
+            snap["dp_epochs_total"] = val
+        elif name == "caught_oblivious_locked_tenants":
+            snap["locked_tenants"] = val
+        elif name == "caught_oblivious_active_tenants":
+            snap["active_tenants"] = val
+        elif name == "caught_oblivious_sum_leases_blocks":
+            snap["sum_leases_blocks"] = val
+        elif name == "caught_oblivious_fail_closed_fallbacks_total":
+            snap["fail_closed_fallbacks"] = val
+        elif name == "caught_oblivious_sync_fallbacks_total":
+            snap["sync_fallbacks"] = val
+        elif name == "caught_oblivious_emergency_fallbacks_total":
+            snap["emergency_fallbacks"] = val
+        elif name == "caught_oblivious_sentinel_locks_total" and val > 0:
+            rm = re.search(r'reason="([^"]+)"', labels_str)
+            if rm:
+                snap["lock_reasons"][rm.group(1)] = val
+    return snap
+
+
+def load_top_snapshot(source: str) -> dict[str, Any]:
+    """Load snapshot from a JSON file path or Prometheus HTTP endpoint."""
+    if source.startswith("http://") or source.startswith("https://"):
+        with urllib.request.urlopen(source, timeout=5.0) as resp:
+            body = resp.read().decode("utf-8")
+        return parse_prometheus_text(body)
+    p = Path(source)
+    data = json.loads(p.read_text(encoding="utf-8"))
+    return {
+        "mode": data.get("mode", "oblivious"),
+        "total_blocks": int(data.get("total_blocks", 0) or 0),
+        "dp_epochs_total": int(data.get("dp_epochs_total", data.get("epochs_completed", 0)) or 0),
+        "active_tenants": int(data.get("active_tenants", len(data.get("tenants") or {})) or 0),
+        "locked_tenants": int(data.get("locked_tenants", data.get("sentinel_locked_tenants", 0)) or 0),
+        "sum_leases_blocks": int(data.get("sum_leases_blocks", data.get("sum_leases", 0)) or 0),
+        "fail_closed_fallbacks": int(data.get("fail_closed_fallbacks", 0) or 0),
+        "sync_fallbacks": int(data.get("sync_fallbacks", data.get("sync_cross_tenant_evictions", 0)) or 0),
+        "emergency_fallbacks": int(data.get("emergency_fallbacks", data.get("emergency_cross_evictions", 0)) or 0),
+        "lock_reasons": data.get("lock_reasons") or {},
+    }
+
+
+def format_top_table(snap: dict[str, Any]) -> str:
+    """Format a compact zero-PII terminal audit summary table."""
+    total_b = snap.get("total_blocks", 0)
+    cap_str = f"{snap.get('sum_leases_blocks', 0)} / {total_b}" if total_b else str(snap.get("sum_leases_blocks", 0))
+    lines = [
+        "+----------------------------------+----------------------+",
+        "| Caught-Oblivious Live Audit      | Value                |",
+        "+----------------------------------+----------------------+",
+        f"| Mode                             | {str(snap.get('mode', 'unknown')):<20} |",
+        f"| DP Epochs                        | {int(snap.get('dp_epochs_total', 0)):<20} |",
+        f"| Active / Locked Tenants          | {int(snap.get('active_tenants', 0))} / {int(snap.get('locked_tenants', 0)):<16} |",
+        f"| Lease Blocks (sum / total)       | {cap_str:<20} |",
+        f"| Fallbacks (fail_closed/sync/emg) | {snap.get('fail_closed_fallbacks', 0)} / {snap.get('sync_fallbacks', 0)} / {snap.get('emergency_fallbacks', 0):<12} |",
+        "+----------------------------------+----------------------+",
+    ]
+    reasons = snap.get("lock_reasons") or {}
+    if reasons:
+        lines.append("Sentinel Locks (zero-PII hash -> reason/count):")
+        for k, v in sorted(reasons.items()):
+            lines.append(f"  - {k}: {v}")
+    return "\n".join(lines)
+
+
+def top_main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="caught-top", description="Caught-Oblivious live audit viewer")
+    parser.add_argument("--source", default=None, help="JSON snapshot path or http://host:port/metrics URL")
+    parser.add_argument("--once", action="store_true", help="Print a single snapshot and exit 0")
+    parser.add_argument("--json", action="store_true", help="Output JSON instead of ASCII table")
+    parser.add_argument("--interval", type=float, default=1.0, help="Refresh interval in seconds")
+    args = parser.parse_args(argv)
+
+    source = args.source
+    if not source:
+        try:
+            source = load_config().telemetry.snapshot_path
+        except CaughtConfigError:
+            source = None
+    if not source:
+        print("Error: --source or CAUGHT_TELEMETRY_PATH is required", file=sys.stderr)
+        sys.exit(1)
+
+    try:
+        while True:
+            snap = load_top_snapshot(source)
+            if args.json:
+                print(json.dumps(snap, indent=2))
+            else:
+                if not args.once:
+                    print("\033[2J\033[H", end="")
+                print(format_top_table(snap), flush=True)
+            if args.once:
+                break
+            time.sleep(max(0.1, args.interval))
+    except KeyboardInterrupt:
+        pass
+    except Exception as exc:
+        print(f"caught-top error: {exc}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

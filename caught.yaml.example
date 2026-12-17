@@ -8,6 +8,8 @@ dp:
   delta: 0.00001           # DP failure probability (< 1.0)
   epoch_ms: 550.0          # Exogenous epoch interval in milliseconds (> 0)
   min_lease_blocks: 48     # Minimum per-tenant floor blocks (>= 1)
+  # Capacity sizing guideline: keep total_blocks >= elastic_cap + peak_in_flight_active_blocks
+  # (tune via vLLM --max-num-seqs / --max-num-batched-tokens) for zero emergency borrows under burst load.
 
 sentinel:
   min_track1_reprobes: 6   # Minimum distinct evicted roots for Track 1 (>= 6)
@@ -16,3 +18,8 @@ sentinel:
 safety:
   fail_closed_fallback: true  # Fall back to Stock vLLM LRU on any hook/config error
   zero_pii_telemetry: true    # Never log raw prompts, tokens, or tenant plaintext
+  # Counter semantics: emergency_cross_evictions is a subset of sync_cross_tenant_evictions
+  # (fires only when virgin_q == 0 and the requesting tenant has req_cached == 0).
+
+telemetry:
+  snapshot_path: ""           # Optional atomic JSON snapshot path for caught-top

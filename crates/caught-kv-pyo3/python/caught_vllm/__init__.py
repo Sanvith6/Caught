@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from caught_vllm.config import CaughtConfig, CaughtConfigError, load_config
+from caught_vllm.metrics import CaughtMetrics
 
 __version__ = "0.9.0-rc1"
 
@@ -112,6 +113,7 @@ def register() -> None:
 
     orig_queue = bp_mod.FreeKVCacheBlockQueue
     active_q_holder: list[CaughtKVFreeBlockQueue] = []
+    metrics_holder: list[CaughtMetrics] = []
 
     def _make_q(blocks):
         if _FAIL_CLOSED_STATS["disabled"]:
@@ -150,6 +152,9 @@ def register() -> None:
                     disable_dp_noise=(mode == "elastic_no_dp"),
                 )
             active_q_holder.append(q)
+            m_exp = CaughtMetrics(mode=mode, total_blocks=len(blocks), snapshot_path=cfg.telemetry.snapshot_path)
+            m_exp.init()
+            metrics_holder.append(m_exp)
             print(
                 f"[caught_vllm] Auto-loaded NativeCaughtQueue (mode={mode}) via vllm.general_plugins "
                 f"(pid={os.getpid()}, lib={policy_lib})",
@@ -182,12 +187,14 @@ def register() -> None:
                     flush=True,
                 )
                 _flush_report()
+                try:
+                    lease_tel = q.get_lease_telemetry()
+                except Exception:
+                    lease_tel = {}
+                if metrics_holder:
+                    metrics_holder[-1].observe(lease_tel, fail_closed_fallbacks=_FAIL_CLOSED_STATS["fail_closed_fallbacks"])
                 tel_out = os.environ.get("CAUGHT_TELEMETRY_OUT")
                 if tel_out:
-                    try:
-                        lease_tel = q.get_lease_telemetry()
-                    except Exception:
-                        lease_tel = {}
                     out_payload = {
                         "mode": mode,
                         "total_admits": q.total_admits,
@@ -281,6 +288,11 @@ def register() -> None:
                         q_cur.advance_epoch_clock(1)
                         last_epoch_ts[0] = now_ts
                         _drain_vllm_hash_evictions(self, q_cur)
+                        if metrics_holder:
+                            metrics_holder[-1].observe(
+                                q_cur.get_lease_telemetry(),
+                                fail_closed_fallbacks=_FAIL_CLOSED_STATS["fail_closed_fallbacks"],
+                            )
                 except Exception as exc:
                     if cfg.safety.fail_closed_fallback:
                         _trip_fail_closed(f"pre_alloc_hook_error:{type(exc).__name__}")

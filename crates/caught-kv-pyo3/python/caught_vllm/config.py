@@ -33,18 +33,25 @@ class SafetyConfig:
 
 
 @dataclass(frozen=True)
+class TelemetryConfig:
+    snapshot_path: str | None = None
+
+
+@dataclass(frozen=True)
 class CaughtConfig:
     mode: str = "oblivious"
     dp: DpConfig = field(default_factory=DpConfig)
     sentinel: SentinelConfig = field(default_factory=SentinelConfig)
     safety: SafetyConfig = field(default_factory=SafetyConfig)
+    telemetry: TelemetryConfig = field(default_factory=TelemetryConfig)
     sources: dict[str, str] = field(default_factory=dict)
 
 
-_ALLOWED_TOP_KEYS = {"mode", "dp", "sentinel", "safety"}
+_ALLOWED_TOP_KEYS = {"mode", "dp", "sentinel", "safety", "telemetry"}
 _ALLOWED_DP_KEYS = {"epsilon", "delta", "epoch_ms", "min_lease_blocks"}
 _ALLOWED_SENTINEL_KEYS = {"min_track1_reprobes", "mirror_pair_threshold"}
 _ALLOWED_SAFETY_KEYS = {"fail_closed_fallback", "zero_pii_telemetry"}
+_ALLOWED_TELEMETRY_KEYS = {"snapshot_path"}
 _ALLOWED_MODES = {
     "oblivious",
     "disabled",
@@ -157,6 +164,7 @@ def load_config(config_path: str | Path | None = None) -> CaughtConfig:
         "sentinel.mirror_pair_threshold": "default",
         "safety.fail_closed_fallback": "default",
         "safety.zero_pii_telemetry": "default",
+        "telemetry.snapshot_path": "default",
     }
 
     yaml_data: dict[str, Any] = {}
@@ -193,6 +201,7 @@ def load_config(config_path: str | Path | None = None) -> CaughtConfig:
                     "dp": _ALLOWED_DP_KEYS,
                     "sentinel": _ALLOWED_SENTINEL_KEYS,
                     "safety": _ALLOWED_SAFETY_KEYS,
+                    "telemetry": _ALLOWED_TELEMETRY_KEYS,
                 }[section]
                 _validate_section(sec_obj, allowed, section)
                 if key in sec_obj:
@@ -258,6 +267,11 @@ def load_config(config_path: str | Path | None = None) -> CaughtConfig:
     fail_closed_fallback = _parse_bool(raw_fc, "safety.fail_closed_fallback")
     zero_pii_telemetry = _parse_bool(raw_pii, "safety.zero_pii_telemetry")
 
+    raw_snap, sources["telemetry.snapshot_path"] = _pick(
+        "telemetry", "snapshot_path", None, ("CAUGHT_TELEMETRY_PATH",)
+    )
+    snapshot_path = str(raw_snap).strip() if raw_snap not in (None, "") else None
+
     return CaughtConfig(
         mode=mode,
         dp=DpConfig(
@@ -274,5 +288,6 @@ def load_config(config_path: str | Path | None = None) -> CaughtConfig:
             fail_closed_fallback=fail_closed_fallback,
             zero_pii_telemetry=zero_pii_telemetry,
         ),
+        telemetry=TelemetryConfig(snapshot_path=snapshot_path),
         sources=sources,
     )

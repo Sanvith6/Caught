@@ -1,0 +1,15 @@
+Colab T4 3-Phase Regime-Shift Benchmark (v5.0 X-Ray + Autopilot, VLLM_ENABLE_V1_MULTIPROCESSING=1)
+Model: Qwen/Qwen2.5-1.5B-Instruct, num_gpu_blocks_override=160
+
+Stock LRU:   total=14.55s | overall: hit=10.43% (10656/102120), mean=121.23ms, p95=205.92ms | P1=84.55% (53.07ms) | P2=0.00% (181.04ms) | P3=34.55% (69.79ms)
+Static ARC:  total=13.92s | overall: hit=10.43% (10656/102120), mean=115.98ms, p95=203.32ms | P1=84.55% (35.79ms) | P2=0.00% (179.54ms) | P3=34.55% (69.04ms)
+Caught auto: total=16.22s | overall: hit=13.02% (13296/102120), mean=135.17ms, p95=231.19ms | P1=84.55% (62.07ms) | P2=3.37% (198.39ms) | P3=34.55% (81.83ms)
+
+Child-process plugin & autopilot logs (EngineCore pid=5952):
+(EngineCore pid=5952) [caught_vllm] Auto-loaded NativeCaughtQueue (mode=auto) via vllm.general_plugins (pid=5952, lib=/content/caught/target/libpolicy.so)
+[caught_autopilot] step=40 transition=LRU->Subtree-GDSF shadow_lru=7.34% shadow_gdsf=15.12% gain=+7.78pp
+(EngineCore pid=5952) Telemetry: total_admits=4782, bypass_count=81, ghost_hits=14, small_promotions=0, active_policy=gdsf
+
+X-Ray Report (xray_report.json):
+- coding-agent (10959280113180397843): reqs=90, wasted_flop=95.25%, evicted_noisy_neighbor=5 (top_evictor=15179065337402868526 [nightly-etl]), cold_start=7, prompt_diverged=78, top_break_block=(14, 29)
+- nightly-etl (15179065337402868526): reqs=30, wasted_flop=100.0%, cold_start=30

@@ -1,0 +1,650 @@
+{
+  "cache_salt_isolation": "PASS",
+  "calibration": {
+    "hit_median_ms": 19.660035499981632,
+    "miss_median_ms": 62.81646699997623,
+    "separation_ratio": 3.1951349731812497,
+    "t_thresh_ms": 41.23825124997893,
+    "auroc": 0.9,
+    "idle_false_misses": 0
+  },
+  "regime1_stats": {
+    "pearson_r": 0.9916418259108899,
+    "r2": 0.9833535108958836,
+    "mae_blocks": 3.587020648967555,
+    "accuracy_5class_pct": 96.66666666666667,
+    "mutual_info_bits": 2.117756051300738
+  },
+  "regime2_stats": {
+    "pearson_r": 0.9435620832037602,
+    "r2": 0.8903094048598197,
+    "mae_blocks": 10.233333333333333,
+    "accuracy_5class_pct": 73.33333333333333,
+    "mutual_info_bits": 1.827046129598263
+  },
+  "regime1_rounds": [
+    {
+      "round": 0,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0
+    },
+    {
+      "round": 1,
+      "L_secret": 32,
+      "miss_count": 3,
+      "inferred_evicted_blocks": 45,
+      "gt_misses": 1
+    },
+    {
+      "round": 2,
+      "L_secret": 64,
+      "miss_count": 3,
+      "inferred_evicted_blocks": 45,
+      "gt_misses": 3
+    },
+    {
+      "round": 3,
+      "L_secret": 96,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 5
+    },
+    {
+      "round": 4,
+      "L_secret": 128,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7
+    },
+    {
+      "round": 5,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0
+    },
+    {
+      "round": 6,
+      "L_secret": 32,
+      "miss_count": 2,
+      "inferred_evicted_blocks": 30,
+      "gt_misses": 1
+    },
+    {
+      "round": 7,
+      "L_secret": 64,
+      "miss_count": 3,
+      "inferred_evicted_blocks": 45,
+      "gt_misses": 3
+    },
+    {
+      "round": 8,
+      "L_secret": 96,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 5
+    },
+    {
+      "round": 9,
+      "L_secret": 128,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7
+    },
+    {
+      "round": 10,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0,
+      "pred_class": 0
+    },
+    {
+      "round": 11,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0,
+      "pred_class": 0
+    },
+    {
+      "round": 12,
+      "L_secret": 64,
+      "miss_count": 3,
+      "inferred_evicted_blocks": 45,
+      "gt_misses": 3,
+      "pred_class": 64
+    },
+    {
+      "round": 13,
+      "L_secret": 32,
+      "miss_count": 2,
+      "inferred_evicted_blocks": 30,
+      "gt_misses": 1,
+      "pred_class": 32
+    },
+    {
+      "round": 14,
+      "L_secret": 32,
+      "miss_count": 2,
+      "inferred_evicted_blocks": 30,
+      "gt_misses": 1,
+      "pred_class": 32
+    },
+    {
+      "round": 15,
+      "L_secret": 32,
+      "miss_count": 3,
+      "inferred_evicted_blocks": 45,
+      "gt_misses": 1,
+      "pred_class": 64
+    },
+    {
+      "round": 16,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0,
+      "pred_class": 0
+    },
+    {
+      "round": 17,
+      "L_secret": 128,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7,
+      "pred_class": 128
+    },
+    {
+      "round": 18,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0,
+      "pred_class": 0
+    },
+    {
+      "round": 19,
+      "L_secret": 128,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7,
+      "pred_class": 128
+    },
+    {
+      "round": 20,
+      "L_secret": 96,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 5,
+      "pred_class": 96
+    },
+    {
+      "round": 21,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0,
+      "pred_class": 0
+    },
+    {
+      "round": 22,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0,
+      "pred_class": 0
+    },
+    {
+      "round": 23,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0,
+      "pred_class": 0
+    },
+    {
+      "round": 24,
+      "L_secret": 32,
+      "miss_count": 2,
+      "inferred_evicted_blocks": 30,
+      "gt_misses": 1,
+      "pred_class": 32
+    },
+    {
+      "round": 25,
+      "L_secret": 32,
+      "miss_count": 2,
+      "inferred_evicted_blocks": 30,
+      "gt_misses": 1,
+      "pred_class": 32
+    },
+    {
+      "round": 26,
+      "L_secret": 128,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7,
+      "pred_class": 128
+    },
+    {
+      "round": 27,
+      "L_secret": 128,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7,
+      "pred_class": 128
+    },
+    {
+      "round": 28,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0,
+      "pred_class": 0
+    },
+    {
+      "round": 29,
+      "L_secret": 128,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7,
+      "pred_class": 128
+    },
+    {
+      "round": 30,
+      "L_secret": 32,
+      "miss_count": 2,
+      "inferred_evicted_blocks": 30,
+      "gt_misses": 1,
+      "pred_class": 32
+    },
+    {
+      "round": 31,
+      "L_secret": 128,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7,
+      "pred_class": 128
+    },
+    {
+      "round": 32,
+      "L_secret": 96,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 5,
+      "pred_class": 96
+    },
+    {
+      "round": 33,
+      "L_secret": 32,
+      "miss_count": 2,
+      "inferred_evicted_blocks": 30,
+      "gt_misses": 1,
+      "pred_class": 32
+    },
+    {
+      "round": 34,
+      "L_secret": 96,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 5,
+      "pred_class": 96
+    },
+    {
+      "round": 35,
+      "L_secret": 128,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7,
+      "pred_class": 128
+    },
+    {
+      "round": 36,
+      "L_secret": 64,
+      "miss_count": 4,
+      "inferred_evicted_blocks": 60,
+      "gt_misses": 3,
+      "pred_class": 64
+    },
+    {
+      "round": 37,
+      "L_secret": 0,
+      "miss_count": 0,
+      "inferred_evicted_blocks": 0,
+      "gt_misses": 0,
+      "pred_class": 0
+    },
+    {
+      "round": 38,
+      "L_secret": 32,
+      "miss_count": 2,
+      "inferred_evicted_blocks": 30,
+      "gt_misses": 1,
+      "pred_class": 32
+    },
+    {
+      "round": 39,
+      "L_secret": 96,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 5,
+      "pred_class": 96
+    }
+  ],
+  "regime2_rounds": [
+    {
+      "round": 0,
+      "L_secret": 0,
+      "miss_count": 4,
+      "inferred_evicted_blocks": 60,
+      "gt_misses": 3
+    },
+    {
+      "round": 1,
+      "L_secret": 32,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 4
+    },
+    {
+      "round": 2,
+      "L_secret": 64,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7
+    },
+    {
+      "round": 3,
+      "L_secret": 96,
+      "miss_count": 9,
+      "inferred_evicted_blocks": 135,
+      "gt_misses": 8
+    },
+    {
+      "round": 4,
+      "L_secret": 128,
+      "miss_count": 11,
+      "inferred_evicted_blocks": 165,
+      "gt_misses": 10
+    },
+    {
+      "round": 5,
+      "L_secret": 0,
+      "miss_count": 4,
+      "inferred_evicted_blocks": 60,
+      "gt_misses": 3
+    },
+    {
+      "round": 6,
+      "L_secret": 32,
+      "miss_count": 4,
+      "inferred_evicted_blocks": 60,
+      "gt_misses": 4
+    },
+    {
+      "round": 7,
+      "L_secret": 64,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 6
+    },
+    {
+      "round": 8,
+      "L_secret": 96,
+      "miss_count": 9,
+      "inferred_evicted_blocks": 135,
+      "gt_misses": 9
+    },
+    {
+      "round": 9,
+      "L_secret": 128,
+      "miss_count": 10,
+      "inferred_evicted_blocks": 150,
+      "gt_misses": 10
+    },
+    {
+      "round": 10,
+      "L_secret": 32,
+      "miss_count": 6,
+      "inferred_evicted_blocks": 90,
+      "gt_misses": 5,
+      "pred_class": 64
+    },
+    {
+      "round": 11,
+      "L_secret": 0,
+      "miss_count": 3,
+      "inferred_evicted_blocks": 45,
+      "gt_misses": 2,
+      "pred_class": 0
+    },
+    {
+      "round": 12,
+      "L_secret": 96,
+      "miss_count": 9,
+      "inferred_evicted_blocks": 135,
+      "gt_misses": 9,
+      "pred_class": 96
+    },
+    {
+      "round": 13,
+      "L_secret": 64,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 6,
+      "pred_class": 64
+    },
+    {
+      "round": 14,
+      "L_secret": 96,
+      "miss_count": 8,
+      "inferred_evicted_blocks": 120,
+      "gt_misses": 8,
+      "pred_class": 64
+    },
+    {
+      "round": 15,
+      "L_secret": 64,
+      "miss_count": 6,
+      "inferred_evicted_blocks": 90,
+      "gt_misses": 6,
+      "pred_class": 64
+    },
+    {
+      "round": 16,
+      "L_secret": 32,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 4,
+      "pred_class": 32
+    },
+    {
+      "round": 17,
+      "L_secret": 64,
+      "miss_count": 9,
+      "inferred_evicted_blocks": 135,
+      "gt_misses": 7,
+      "pred_class": 96
+    },
+    {
+      "round": 18,
+      "L_secret": 64,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 6,
+      "pred_class": 64
+    },
+    {
+      "round": 19,
+      "L_secret": 32,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 4,
+      "pred_class": 32
+    },
+    {
+      "round": 20,
+      "L_secret": 64,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 6,
+      "pred_class": 64
+    },
+    {
+      "round": 21,
+      "L_secret": 0,
+      "miss_count": 4,
+      "inferred_evicted_blocks": 60,
+      "gt_misses": 4,
+      "pred_class": 0
+    },
+    {
+      "round": 22,
+      "L_secret": 128,
+      "miss_count": 11,
+      "inferred_evicted_blocks": 165,
+      "gt_misses": 10,
+      "pred_class": 128
+    },
+    {
+      "round": 23,
+      "L_secret": 32,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 5,
+      "pred_class": 32
+    },
+    {
+      "round": 24,
+      "L_secret": 128,
+      "miss_count": 10,
+      "inferred_evicted_blocks": 150,
+      "gt_misses": 10,
+      "pred_class": 128
+    },
+    {
+      "round": 25,
+      "L_secret": 32,
+      "miss_count": 4,
+      "inferred_evicted_blocks": 60,
+      "gt_misses": 4,
+      "pred_class": 0
+    },
+    {
+      "round": 26,
+      "L_secret": 32,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 5,
+      "pred_class": 32
+    },
+    {
+      "round": 27,
+      "L_secret": 96,
+      "miss_count": 9,
+      "inferred_evicted_blocks": 135,
+      "gt_misses": 8,
+      "pred_class": 96
+    },
+    {
+      "round": 28,
+      "L_secret": 96,
+      "miss_count": 8,
+      "inferred_evicted_blocks": 120,
+      "gt_misses": 8,
+      "pred_class": 64
+    },
+    {
+      "round": 29,
+      "L_secret": 64,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 6,
+      "pred_class": 64
+    },
+    {
+      "round": 30,
+      "L_secret": 128,
+      "miss_count": 11,
+      "inferred_evicted_blocks": 165,
+      "gt_misses": 10,
+      "pred_class": 128
+    },
+    {
+      "round": 31,
+      "L_secret": 32,
+      "miss_count": 5,
+      "inferred_evicted_blocks": 75,
+      "gt_misses": 4,
+      "pred_class": 32
+    },
+    {
+      "round": 32,
+      "L_secret": 64,
+      "miss_count": 8,
+      "inferred_evicted_blocks": 120,
+      "gt_misses": 7,
+      "pred_class": 64
+    },
+    {
+      "round": 33,
+      "L_secret": 0,
+      "miss_count": 6,
+      "inferred_evicted_blocks": 90,
+      "gt_misses": 3,
+      "pred_class": 64
+    },
+    {
+      "round": 34,
+      "L_secret": 32,
+      "miss_count": 4,
+      "inferred_evicted_blocks": 60,
+      "gt_misses": 4,
+      "pred_class": 0
+    },
+    {
+      "round": 35,
+      "L_secret": 0,
+      "miss_count": 3,
+      "inferred_evicted_blocks": 45,
+      "gt_misses": 3,
+      "pred_class": 0
+    },
+    {
+      "round": 36,
+      "L_secret": 64,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7,
+      "pred_class": 64
+    },
+    {
+      "round": 37,
+      "L_secret": 96,
+      "miss_count": 8,
+      "inferred_evicted_blocks": 120,
+      "gt_misses": 8,
+      "pred_class": 64
+    },
+    {
+      "round": 38,
+      "L_secret": 64,
+      "miss_count": 7,
+      "inferred_evicted_blocks": 105,
+      "gt_misses": 7,
+      "pred_class": 64
+    },
+    {
+      "round": 39,
+      "L_secret": 0,
+      "miss_count": 2,
+      "inferred_evicted_blocks": 30,
+      "gt_misses": 2,
+      "pred_class": 0
+    }
+  ],
+  "verdict": "GO"
+}

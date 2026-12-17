@@ -38,6 +38,7 @@ class CaughtKVFreeBlockQueue:
         total_blocks: int | None = None,
         use_pyo3: bool = True,
         small_pct_override: int | None = None,
+        mode: str = "shield",
     ) -> None:
         init_blocks = list(blocks)
         self.total_blocks = total_blocks if total_blocks is not None else max(len(init_blocks), 1)
@@ -50,6 +51,7 @@ class CaughtKVFreeBlockQueue:
                 [blk.block_id for blk in init_blocks],
                 self.total_blocks,
                 small_pct_override,
+                mode,
             )
             return
 
@@ -299,3 +301,96 @@ class CaughtKVFreeBlockQueue:
         if self._native is not None:
             return [self._blocks_by_id[bid] for bid in self._native.get_all_free_block_ids()]
         return list(self.bypass_q) + list(self.small_q.values()) + list(self.main_q.values())
+
+    def set_tenant(self, tenant_id_hash: int) -> None:
+        if self._native is not None:
+            self._native.set_tenant(tenant_id_hash & 0xFFFFFFFFFFFFFFFF)
+
+    def record_request_attribution(
+        self,
+        tenant_id_hash: int,
+        block_hashes: list[int],
+        first_miss_hash: int | None,
+        first_miss_block_idx: int,
+        prompt_blocks: int,
+    ) -> None:
+        if self._native is not None:
+            self._native.record_request_attribution(
+                tenant_id_hash & 0xFFFFFFFFFFFFFFFF,
+                [h & 0xFFFFFFFFFFFFFFFF for h in block_hashes],
+                (first_miss_hash & 0xFFFFFFFFFFFFFFFF) if first_miss_hash is not None else None,
+                first_miss_block_idx,
+                prompt_blocks,
+            )
+
+    def get_xray_report(self) -> dict[str, object]:
+        if self._native is not None:
+            return self._native.get_xray_report()
+        return {}
+
+    @property
+    def active_policy_name(self) -> str:
+        if self._native is not None:
+            return self._native.active_policy_name()
+        return "ctypes"
+
+    def set_tenant_policy(
+        self,
+        tenant_hash: int,
+        kv_min: int,
+        kv_max: int,
+        pin_prefix_blocks: int,
+        lease_limit: int,
+    ) -> None:
+        if self._native is not None:
+            self._native.set_tenant_policy(
+                tenant_hash & 0xFFFFFFFFFFFFFFFF,
+                kv_min,
+                kv_max,
+                pin_prefix_blocks,
+                lease_limit,
+            )
+
+    def set_default_lease_mode(self, mode: str) -> None:
+        if self._native is not None:
+            self._native.set_default_lease_mode(mode)
+
+    def get_lease_telemetry(self) -> dict[str, object]:
+        if self._native is not None:
+            return self._native.get_lease_telemetry()
+        return {}
+
+    def configure_dp_lease(self, **kwargs: object) -> None:
+        if self._native is not None:
+            self._native.configure_dp_lease(**kwargs)
+
+    def tick_dp_request(self, tenant_hash: int) -> None:
+        if self._native is not None:
+            self._native.tick_dp_request(tenant_hash & 0xFFFFFFFFFFFFFFFF)
+
+    def advance_epoch_clock(self, delta_units: int = 1) -> bool:
+        if self._native is not None:
+            return self._native.advance_epoch_clock(delta_units)
+        return False
+
+    def sentinel_observe_request(
+        self,
+        tenant_hash: int,
+        root_hash: int,
+        prompt_blocks: int,
+        had_miss: bool = True,
+        first_miss_block_idx: int = 0,
+        hit_ghost_ring: bool = False,
+        terminal_block_hash: int = 0,
+    ) -> bool:
+        if self._native is not None:
+            return self._native.sentinel_observe_request(
+                tenant_hash & 0xFFFFFFFFFFFFFFFF,
+                root_hash & 0xFFFFFFFFFFFFFFFF,
+                prompt_blocks,
+                had_miss,
+                first_miss_block_idx,
+                hit_ghost_ring,
+                terminal_block_hash & 0xFFFFFFFFFFFFFFFF,
+            )
+        return False

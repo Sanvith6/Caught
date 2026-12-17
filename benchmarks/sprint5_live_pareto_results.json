@@ -1,0 +1,1062 @@
+{
+  "stock_vllm": {
+    "mode": "stock_vllm",
+    "suite0_tokens": [
+      [
+        90,
+        396,
+        264,
+        11,
+        526,
+        293,
+        11,
+        526,
+        272,
+        11,
+        526,
+        294,
+        11,
+        526,
+        384,
+        11
+      ],
+      [
+        79,
+        31,
+        83,
+        31,
+        290,
+        31,
+        27391,
+        31,
+        27391,
+        31,
+        27391,
+        31,
+        27391,
+        31,
+        27391,
+        31
+      ],
+      [
+        84,
+        8,
+        302,
+        552,
+        220,
+        16,
+        13,
+        197,
+        197,
+        16,
+        13,
+        197,
+        197,
+        16,
+        13,
+        197
+      ],
+      [
+        82,
+        198,
+        515,
+        220,
+        470,
+        314,
+        606,
+        25,
+        364,
+        13079,
+        516,
+        4231,
+        25,
+        220,
+        18,
+        15
+      ],
+      [
+        271,
+        262,
+        314,
+        262,
+        421,
+        320,
+        79,
+        621,
+        1770,
+        8,
+        470,
+        1770,
+        401,
+        262,
+        421,
+        320
+      ],
+      [
+        4226,
+        448,
+        364,
+        1866,
+        6,
+        476,
+        364,
+        3849,
+        23569,
+        3849,
+        271,
+        71703,
+        25,
+        2014,
+        8253,
+        421
+      ],
+      [
+        64,
+        198,
+        220,
+        716,
+        76,
+        718,
+        719,
+        720,
+        721,
+        722,
+        723,
+        724,
+        725,
+        726,
+        727,
+        64
+      ],
+      [
+        13,
+        220,
+        16,
+        13,
+        15,
+        13,
+        15,
+        13,
+        15,
+        13,
+        15,
+        13,
+        15,
+        13,
+        15,
+        13
+      ],
+      [
+        198,
+        220,
+        220,
+        16,
+        13,
+        220,
+        16,
+        13,
+        220,
+        16,
+        13,
+        220,
+        16,
+        13,
+        220,
+        16
+      ],
+      [
+        79,
+        460,
+        75,
+        704,
+        69,
+        279,
+        82,
+        13,
+        330,
+        785,
+        1,
+        330,
+        785,
+        1,
+        330,
+        785
+      ]
+    ],
+    "suite_a": {
+      "t_thresh_ms": 40.51061649998644,
+      "hit_p90_ms": 19.0492959999915,
+      "miss_p10_ms": 61.97193699998138,
+      "idle_false_misses": 0,
+      "r2_all": 0.9929331665816389,
+      "r2_post": 0.9915670214702179,
+      "gt_r2_all": 1.0,
+      "gt_r2_post": 1.0,
+      "mi_post": 2.2593598634345,
+      "mi_post_mm": 1.6822818470789143,
+      "gt_mi_post": 2.2593598634345,
+      "acc_5class_pct": 100.0,
+      "telemetry": {
+        "mode": "off",
+        "total_admits": 4890,
+        "bypass_count": 1161,
+        "ghost_hits": 0,
+        "small_promotions": 212,
+        "active_policy": "gdsf",
+        "sync_cross_tenant_evictions": 0,
+        "emergency_cross_evictions": 0,
+        "pin_protected_skips": 0,
+        "virgin_free": 256,
+        "epochs_completed": 0,
+        "cumulative_epsilon": 0.0,
+        "budget_frozen_epochs": 0,
+        "decoy_drops": 0,
+        "slack_random_evictions": 0,
+        "sentinel_locked_tenants": 0,
+        "sentinel_tenants": {},
+        "tenants": {}
+      }
+    },
+    "suite_b": {
+      "hit_rate_pct": 85.75732217573221,
+      "phase_hits": [
+        85.2887029288703,
+        85.2887029288703,
+        86.22594142259415,
+        86.22594142259415
+      ],
+      "cached_tokens": 81984,
+      "prompt_tokens": 95600,
+      "p50_ttft_ms": 18.61849900001289,
+      "p95_ttft_ms": 60.38914499998782,
+      "p99_ttft_ms": 62.37919900001998,
+      "telemetry": {
+        "mode": "off",
+        "total_admits": 319,
+        "bypass_count": 22,
+        "ghost_hits": 0,
+        "small_promotions": 251,
+        "active_policy": "gdsf",
+        "sync_cross_tenant_evictions": 0,
+        "emergency_cross_evictions": 0,
+        "pin_protected_skips": 0,
+        "virgin_free": 256,
+        "epochs_completed": 0,
+        "cumulative_epsilon": 0.0,
+        "budget_frozen_epochs": 0,
+        "decoy_drops": 0,
+        "slack_random_evictions": 0,
+        "sentinel_locked_tenants": 0,
+        "sentinel_tenants": {},
+        "tenants": {}
+      }
+    }
+  },
+  "static_50_50": {
+    "mode": "static_50_50",
+    "suite0_tokens": [],
+    "suite_a": {
+      "t_thresh_ms": 41.73416049999901,
+      "hit_p90_ms": 19.939818000011655,
+      "miss_p10_ms": 63.52850299998636,
+      "idle_false_misses": 9,
+      "r2_all": 0.040291811664081176,
+      "r2_post": 0.04866460298034697,
+      "gt_r2_all": 0.0,
+      "gt_r2_post": 0.0,
+      "mi_post": 0.06589178213197305,
+      "mi_post_mm": 0.0,
+      "gt_mi_post": 0.0,
+      "acc_5class_pct": 28.571428571428573,
+      "telemetry": {
+        "mode": "strict_lease",
+        "total_admits": 0,
+        "bypass_count": 0,
+        "ghost_hits": 0,
+        "small_promotions": 0,
+        "active_policy": "lru",
+        "sync_cross_tenant_evictions": 15,
+        "emergency_cross_evictions": 15,
+        "pin_protected_skips": 0,
+        "virgin_free": 1,
+        "epochs_completed": 0,
+        "cumulative_epsilon": 0.0,
+        "budget_frozen_epochs": 0,
+        "decoy_drops": 0,
+        "slack_random_evictions": 0,
+        "sentinel_locked_tenants": 0,
+        "sentinel_tenants": {},
+        "tenants": {
+          "0": [
+            1,
+            0,
+            128
+          ],
+          "6731724409847001323": [
+            0,
+            90,
+            104
+          ],
+          "4022805136195222097": [
+            0,
+            15,
+            104
+          ],
+          "7566807820656293257": [
+            0,
+            61,
+            104
+          ],
+          "6622121609419633698": [
+            0,
+            88,
+            104
+          ]
+        }
+      }
+    },
+    "suite_b": {
+      "hit_rate_pct": 0.4686192468619247,
+      "phase_hits": [
+        0.0,
+        0.0,
+        0.9372384937238494,
+        0.9372384937238494
+      ],
+      "cached_tokens": 448,
+      "prompt_tokens": 95600,
+      "p50_ttft_ms": 64.53160899997101,
+      "p95_ttft_ms": 69.09885499999291,
+      "p99_ttft_ms": 74.58061900001667,
+      "telemetry": {
+        "mode": "strict_lease",
+        "total_admits": 0,
+        "bypass_count": 0,
+        "ghost_hits": 0,
+        "small_promotions": 0,
+        "active_policy": "lru",
+        "sync_cross_tenant_evictions": 0,
+        "emergency_cross_evictions": 0,
+        "pin_protected_skips": 0,
+        "virgin_free": 49,
+        "epochs_completed": 0,
+        "cumulative_epsilon": 0.0,
+        "budget_frozen_epochs": 0,
+        "decoy_drops": 0,
+        "slack_random_evictions": 0,
+        "sentinel_locked_tenants": 0,
+        "sentinel_tenants": {},
+        "tenants": {
+          "0": [
+            1,
+            0,
+            128
+          ],
+          "16533431598926026933": [
+            0,
+            103,
+            104
+          ],
+          "5586061184668398410": [
+            0,
+            103,
+            104
+          ]
+        }
+      }
+    }
+  },
+  "elastic_no_dp": {
+    "mode": "elastic_no_dp",
+    "suite0_tokens": [],
+    "suite_a": {
+      "t_thresh_ms": 49.72072299997876,
+      "hit_p90_ms": 36.96717399998306,
+      "miss_p10_ms": 62.47427199997446,
+      "idle_false_misses": 7,
+      "r2_all": 0.7663030539034172,
+      "r2_post": 0.7543792424425559,
+      "gt_r2_all": 0.784725635243643,
+      "gt_r2_post": 0.7744720155358616,
+      "mi_post": 1.0055101520957952,
+      "mi_post_mm": 0.5246118051328074,
+      "gt_mi_post": 1.1600115303896286,
+      "acc_5class_pct": 60.0,
+      "telemetry": {
+        "mode": "elastic_no_dp",
+        "total_admits": 0,
+        "bypass_count": 0,
+        "ghost_hits": 0,
+        "small_promotions": 0,
+        "active_policy": "lru",
+        "sync_cross_tenant_evictions": 0,
+        "emergency_cross_evictions": 0,
+        "pin_protected_skips": 0,
+        "virgin_free": 73,
+        "epochs_completed": 117,
+        "cumulative_epsilon": 117000000000.0,
+        "budget_frozen_epochs": 0,
+        "decoy_drops": 0,
+        "slack_random_evictions": 0,
+        "sentinel_locked_tenants": 0,
+        "sentinel_tenants": {},
+        "tenants": {
+          "1874401548586633763": [
+            0,
+            55,
+            80
+          ],
+          "0": [
+            1,
+            0,
+            0
+          ],
+          "17259301818382204916": [
+            0,
+            0,
+            0
+          ],
+          "17955555240212387067": [
+            0,
+            127,
+            128
+          ],
+          "5394224112138440630": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "suite_b": {
+      "hit_rate_pct": 80.05020920502092,
+      "phase_hits": [
+        85.2887029288703,
+        77.72384937238493,
+        77.18828451882845,
+        80.0
+      ],
+      "cached_tokens": 76528,
+      "prompt_tokens": 95600,
+      "p50_ttft_ms": 18.38585600000897,
+      "p95_ttft_ms": 61.17776500002492,
+      "p99_ttft_ms": 65.30587200006721,
+      "telemetry": {
+        "mode": "elastic_no_dp",
+        "total_admits": 0,
+        "bypass_count": 0,
+        "ghost_hits": 0,
+        "small_promotions": 0,
+        "active_policy": "lru",
+        "sync_cross_tenant_evictions": 0,
+        "emergency_cross_evictions": 0,
+        "pin_protected_skips": 0,
+        "virgin_free": 129,
+        "epochs_completed": 19,
+        "cumulative_epsilon": 19000000000.0,
+        "budget_frozen_epochs": 0,
+        "decoy_drops": 0,
+        "slack_random_evictions": 0,
+        "sentinel_locked_tenants": 0,
+        "sentinel_tenants": {},
+        "tenants": {
+          "0": [
+            1,
+            0,
+            0
+          ],
+          "12626153926465699547": [
+            0,
+            0,
+            0
+          ],
+          "12450896797623262171": [
+            0,
+            126,
+            152
+          ]
+        }
+      }
+    }
+  },
+  "caught_oblivious": {
+    "mode": "caught_oblivious",
+    "suite0_tokens": [
+      [
+        90,
+        396,
+        264,
+        11,
+        526,
+        293,
+        11,
+        526,
+        272,
+        11,
+        526,
+        294,
+        11,
+        526,
+        384,
+        11
+      ],
+      [
+        79,
+        31,
+        83,
+        31,
+        290,
+        31,
+        27391,
+        31,
+        27391,
+        31,
+        27391,
+        31,
+        27391,
+        31,
+        27391,
+        31
+      ],
+      [
+        84,
+        8,
+        302,
+        552,
+        220,
+        16,
+        13,
+        197,
+        197,
+        16,
+        13,
+        197,
+        197,
+        16,
+        13,
+        197
+      ],
+      [
+        82,
+        198,
+        515,
+        220,
+        470,
+        314,
+        606,
+        25,
+        364,
+        13079,
+        516,
+        4231,
+        25,
+        220,
+        18,
+        15
+      ],
+      [
+        271,
+        262,
+        314,
+        262,
+        421,
+        320,
+        79,
+        621,
+        1770,
+        8,
+        470,
+        1770,
+        401,
+        262,
+        421,
+        320
+      ],
+      [
+        4226,
+        448,
+        364,
+        1866,
+        6,
+        476,
+        364,
+        3849,
+        23569,
+        3849,
+        271,
+        71703,
+        25,
+        2014,
+        8253,
+        421
+      ],
+      [
+        64,
+        198,
+        220,
+        716,
+        76,
+        718,
+        719,
+        720,
+        721,
+        722,
+        723,
+        724,
+        725,
+        726,
+        727,
+        64
+      ],
+      [
+        13,
+        220,
+        16,
+        13,
+        15,
+        13,
+        15,
+        13,
+        15,
+        13,
+        15,
+        13,
+        15,
+        13,
+        15,
+        13
+      ],
+      [
+        198,
+        220,
+        220,
+        16,
+        13,
+        220,
+        16,
+        13,
+        220,
+        16,
+        13,
+        220,
+        16,
+        13,
+        220,
+        16
+      ],
+      [
+        79,
+        460,
+        75,
+        704,
+        69,
+        279,
+        82,
+        13,
+        330,
+        785,
+        1,
+        330,
+        785,
+        1,
+        330,
+        785
+      ]
+    ],
+    "suite_a": {
+      "t_thresh_ms": 40.72385199998507,
+      "hit_p90_ms": 18.764268999916567,
+      "miss_p10_ms": 62.68343500005358,
+      "idle_false_misses": 5,
+      "r2_all": 0.0,
+      "r2_post": 0.0,
+      "gt_r2_all": 0.0,
+      "gt_r2_post": 0.0,
+      "mi_post": 0.0,
+      "mi_post_mm": 0.0,
+      "gt_mi_post": 0.0,
+      "acc_5class_pct": 28.571428571428573,
+      "telemetry": {
+        "mode": "oblivious",
+        "total_admits": 0,
+        "bypass_count": 0,
+        "ghost_hits": 0,
+        "small_promotions": 0,
+        "active_policy": "lru",
+        "sync_cross_tenant_evictions": 0,
+        "emergency_cross_evictions": 0,
+        "pin_protected_skips": 0,
+        "virgin_free": 131,
+        "epochs_completed": 100,
+        "cumulative_epsilon": 50.0,
+        "budget_frozen_epochs": 40,
+        "decoy_drops": 4,
+        "slack_random_evictions": 0,
+        "sentinel_locked_tenants": 1,
+        "sentinel_tenants": {
+          "13294917877786932227": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "7535036619134172101": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "13115706272527210202": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "17428866337595238068": [
+            true,
+            "track1_mirror_sweep",
+            5,
+            4,
+            1
+          ],
+          "8541072590073532149": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "8792179804454982554": [
+            false,
+            "none",
+            0,
+            0,
+            0
+          ],
+          "13069492825463358690": [
+            false,
+            "none",
+            0,
+            0,
+            0
+          ],
+          "1732562458447711177": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "14782119060783625091": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "3715424012864292100": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "2217334544278736839": [
+            false,
+            "none",
+            0,
+            0,
+            0
+          ],
+          "12226290672920097813": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "15507213899418295268": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "11802114726206490400": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ]
+        },
+        "tenants": {
+          "2217334544278736839": [
+            0,
+            0,
+            64
+          ],
+          "13069492825463358690": [
+            0,
+            47,
+            48
+          ],
+          "13294917877786932227": [
+            0,
+            3,
+            104
+          ],
+          "12226290672920097813": [
+            0,
+            3,
+            104
+          ],
+          "0": [
+            1,
+            0,
+            0
+          ],
+          "7535036619134172101": [
+            0,
+            3,
+            104
+          ],
+          "1732562458447711177": [
+            0,
+            3,
+            104
+          ],
+          "15507213899418295268": [
+            0,
+            3,
+            104
+          ],
+          "11802114726206490400": [
+            0,
+            3,
+            104
+          ],
+          "8792179804454982554": [
+            0,
+            0,
+            48
+          ],
+          "8541072590073532149": [
+            0,
+            3,
+            104
+          ],
+          "17428866337595238068": [
+            0,
+            47,
+            48
+          ],
+          "13115706272527210202": [
+            0,
+            3,
+            104
+          ],
+          "14782119060783625091": [
+            0,
+            3,
+            104
+          ],
+          "3715424012864292100": [
+            0,
+            3,
+            104
+          ]
+        }
+      }
+    },
+    "suite_b": {
+      "hit_rate_pct": 78.30962343096235,
+      "phase_hits": [
+        85.15481171548117,
+        77.52301255230125,
+        69.22175732217573,
+        81.33891213389121
+      ],
+      "cached_tokens": 74864,
+      "prompt_tokens": 95600,
+      "p50_ttft_ms": 18.585411999993084,
+      "p95_ttft_ms": 63.323936000074355,
+      "p99_ttft_ms": 68.58250100003715,
+      "telemetry": {
+        "mode": "oblivious",
+        "total_admits": 0,
+        "bypass_count": 0,
+        "ghost_hits": 0,
+        "small_promotions": 0,
+        "active_policy": "lru",
+        "sync_cross_tenant_evictions": 0,
+        "emergency_cross_evictions": 0,
+        "pin_protected_skips": 0,
+        "virgin_free": 234,
+        "epochs_completed": 24,
+        "cumulative_epsilon": 12.0,
+        "budget_frozen_epochs": 0,
+        "decoy_drops": 5,
+        "slack_random_evictions": 0,
+        "sentinel_locked_tenants": 0,
+        "sentinel_tenants": {
+          "1712788756323395108": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "2525196275911615389": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "8492771935410835973": [
+            false,
+            "none",
+            9,
+            0,
+            0
+          ],
+          "15571432480228168055": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "4622727671658278672": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "8725519322281242665": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "4363189993208321023": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "11343951743422075234": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "14754844864296645990": [
+            false,
+            "none",
+            9,
+            0,
+            0
+          ],
+          "806527807589479288": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "4874544863775683781": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ],
+          "1444725094688597449": [
+            false,
+            "none",
+            1,
+            0,
+            0
+          ]
+        },
+        "tenants": {
+          "11343951743422075234": [
+            0,
+            3,
+            104
+          ],
+          "1444725094688597449": [
+            0,
+            3,
+            104
+          ],
+          "15571432480228168055": [
+            0,
+            3,
+            48
+          ],
+          "1712788756323395108": [
+            0,
+            0,
+            0
+          ],
+          "14754844864296645990": [
+            0,
+            0,
+            0
+          ],
+          "4363189993208321023": [
+            0,
+            3,
+            48
+          ],
+          "2525196275911615389": [
+            0,
+            0,
+            0
+          ],
+          "4874544863775683781": [
+            0,
+            3,
+            48
+          ],
+          "0": [
+            1,
+            0,
+            0
+          ],
+          "806527807589479288": [
+            0,
+            3,
+            48
+          ],
+          "4622727671658278672": [
+            0,
+            0,
+            0
+          ],
+          "8492771935410835973": [
+            0,
+            0,
+            0
+          ],
+          "8725519322281242665": [
+            0,
+            3,
+            48
+          ]
+        }
+      }
+    }
+  }
+}

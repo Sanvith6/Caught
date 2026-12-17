@@ -1,0 +1,44 @@
+# Loaded with policies/seed.rs by pipeline.run_evolve.
+language: rust
+file_suffix: .rs
+random_seed: 17
+max_iterations: 50
+diff_based_evolution: false
+enforce_evolve_blocks: false
+max_code_length: 8192
+llm:
+  api_base: https://generativelanguage.googleapis.com/v1beta/openai/
+  api_key: offline-config-placeholder
+  primary_model: gemini-3.8-flash
+  temperature: 0.3
+  max_tokens: 1024
+  timeout: 180
+  retries: 3
+  retry_delay: 5
+database:
+  population_size: 20
+  archive_size: 20
+  num_islands: 1
+evaluator:
+  timeout: 60
+  max_retries: 0
+  cascade_evaluation: false
+  parallel_evaluations: 1
+  use_llm_feedback: false
+prompt:
+  system_message: >-
+    You evolve a four-function Rust cache eviction policy. Output the complete Rust
+    source file only; do not output a diff, markdown fence, imports, or extra items.
+    The syn positive AST whitelist allows bounded integer literals (0..65535) and
+    bool literals; local initialized simple let bindings; if/else; integer match;
+    fields on PolicyState.regs, PageMeta via *meta, and AccessContext fields
+    ghost_hit, ghost_age_bucket, is_sequential, stride_run, fill_ratio_pct; boolean
+    and comparison operators; bitwise operators; and wrapping_* / saturating_*
+    arithmetic methods. PolicyState.regs indices must be literal 0..7. Loops,
+    macros, unsafe, use, closures, extern, attributes, allocations, and any other
+    calls or syntax are rejected. Keep exactly the four candidate_* functions and
+    their signatures from the parent policy. w89 showed that blindly bypassing
+    sequential runs can discard reusable VM stream pages. Explore adaptive
+    admission using PolicyState.regs, probation versus ghost_age_bucket weighting,
+    and faster frequency decay to reduce 16-probe ceiling events. Preserve safe
+    behavior and optimize the per-trace diagnostic feedback across w105, w86, w87.

@@ -1,0 +1,18 @@
+# Caught-Oblivious v0.9.0-rc1 Configuration Example
+# Precedence: CAUGHT_* env vars > CAUGHT_CONFIG (caught.yaml) > safe defaults
+
+mode: oblivious  # oblivious | disabled
+
+dp:
+  epsilon: 0.50            # Privacy budget per exogenous epoch (> 0)
+  delta: 0.00001           # DP failure probability (< 1.0)
+  epoch_ms: 550.0          # Exogenous epoch interval in milliseconds (> 0)
+  min_lease_blocks: 48     # Minimum per-tenant floor blocks (>= 1)
+
+sentinel:
+  min_track1_reprobes: 6   # Minimum distinct evicted roots for Track 1 (>= 6)
+  mirror_pair_threshold: 4 # Minimum mirror-sweep pairs for Track 1 (>= 1)
+
+safety:
+  fail_closed_fallback: true  # Fall back to Stock vLLM LRU on any hook/config error
+  zero_pii_telemetry: true    # Never log raw prompts, tokens, or tenant plaintext

@@ -6,6 +6,41 @@ import atexit
 import json
 import os
 from pathlib import Path
+from typing import Any
+
+from caught_vllm.config import CaughtConfig, CaughtConfigError, load_config
+
+__version__ = "0.9.0-rc1"
+
+_FAIL_CLOSED_STATS: dict[str, Any] = {
+    "fail_closed_fallbacks": 0,
+    "disabled": False,
+    "last_reason": None,
+}
+
+
+def get_fail_closed_stats() -> dict[str, Any]:
+    """Return a copy of fail-closed fallback counters."""
+    return dict(_FAIL_CLOSED_STATS)
+
+
+def reset_fail_closed_stats() -> None:
+    """Reset fail-closed counters (for unit tests)."""
+    _FAIL_CLOSED_STATS["fail_closed_fallbacks"] = 0
+    _FAIL_CLOSED_STATS["disabled"] = False
+    _FAIL_CLOSED_STATS["last_reason"] = None
+
+
+def _trip_fail_closed(reason: str) -> None:
+    _FAIL_CLOSED_STATS["fail_closed_fallbacks"] += 1
+    if not _FAIL_CLOSED_STATS["disabled"]:
+        _FAIL_CLOSED_STATS["disabled"] = True
+        _FAIL_CLOSED_STATS["last_reason"] = reason
+        print(
+            f"[caught_vllm] WARN fail_closed_fallback=1 reason={reason} "
+            "action=delegating_to_stock_lru",
+            flush=True,
+        )
 
 
 def _find_policy_lib() -> Path | None:
@@ -35,18 +70,23 @@ def _hash_str_u64(val: object) -> int:
 
 def register() -> None:
     """Register CaughtKVFreeBlockQueue (or ARC bench arm) into vLLM V1."""
-    mode = os.environ.get("CAUGHT_MODE", "").strip().lower()
-    if not mode and os.environ.get("CAUGHT_POLICY") == "1":
-        mode = "shield"
     use_arc = os.environ.get("CAUGHT_ARC_BENCH") == "1"
-    if mode in ("", "off", "stock_vllm") and not use_arc:
+    try:
+        cfg: CaughtConfig = load_config()
+    except CaughtConfigError as exc:
+        _trip_fail_closed(f"config_error:{type(exc).__name__}")
+        return
+
+    mode = cfg.mode
+    if mode in ("disabled", "off", "stock_vllm") and not use_arc:
         print(f"[caught_vllm] Plugin disabled (mode={mode or 'off'})", flush=True)
         return
 
     try:
         import vllm.v1.core.block_pool as bp_mod
         import vllm.v1.core.kv_cache_utils as kcu
-    except ImportError:
+    except ImportError as exc:
+        _trip_fail_closed(f"vllm_import_error:{type(exc).__name__}")
         return
 
     if use_arc:
@@ -62,22 +102,26 @@ def register() -> None:
 
     policy_lib = _find_policy_lib()
     if policy_lib is None:
+        _trip_fail_closed("policy_lib_not_found")
         return
     try:
-        from integrations.vllm_v1_caught_queue import CaughtKVFreeBlockQueue
-    except ImportError:
+        from integrations.vllm_v1_caught_queue import CaughtKVFreeBlockQueue, _hash_u64
+    except ImportError as exc:
+        _trip_fail_closed(f"adapter_import_error:{type(exc).__name__}")
         return
 
     orig_queue = bp_mod.FreeKVCacheBlockQueue
     active_q_holder: list[CaughtKVFreeBlockQueue] = []
 
     def _make_q(blocks):
+        if _FAIL_CLOSED_STATS["disabled"]:
+            return orig_queue(blocks)
         try:
             q = CaughtKVFreeBlockQueue(blocks, policy_lib, total_blocks=len(blocks), use_pyo3=True, mode=mode)
             assert q._native is not None, "Expected NativeCaughtQueue backend"
             if mode in ("strict_lease", "elastic_no_dp", "dp_lease", "oblivious"):
                 scratch = int(os.environ.get("CAUGHT_SCRATCH_RESERVE", "48"))
-                kv_min = int(os.environ.get("CAUGHT_KV_MIN", "48"))
+                kv_min = cfg.dp.min_lease_blocks
                 kv_max = int(os.environ.get("CAUGHT_KV_MAX", "159"))
                 dp_seed_str = os.environ.get("CAUGHT_DP_SEED")
                 dp_seed = int(dp_seed_str) if dp_seed_str else 42
@@ -91,7 +135,7 @@ def register() -> None:
                 q.configure_dp_lease(
                     epoch_min_ops=1,
                     epoch_max_ops=1,
-                    epsilon_per_epoch=0.50 if mode in ("dp_lease", "oblivious") else 1e9,
+                    epsilon_per_epoch=cfg.dp.epsilon if mode in ("dp_lease", "oblivious") else 1e9,
                     max_total_epsilon=max_eps if mode in ("dp_lease", "oblivious") else 1e12,
                     delta_max=1.0,
                     lease_quantum=8,
@@ -151,6 +195,7 @@ def register() -> None:
                         "ghost_hits": q.ghost_hits,
                         "small_promotions": q.small_promotions,
                         "active_policy": q.active_policy_name,
+                        "fail_closed_fallbacks": _FAIL_CLOSED_STATS["fail_closed_fallbacks"],
                         **lease_tel,
                     }
                     tp = Path(tel_out)
@@ -162,8 +207,10 @@ def register() -> None:
             atexit.register(_dump_telemetry)
             return q
         except Exception as exc:
-            print(f"[caught_vllm] Fail-closed fallback to Stock LRU: {exc}", flush=True)
-            return orig_queue(blocks)
+            if cfg.safety.fail_closed_fallback:
+                _trip_fail_closed(f"queue_init_error:{type(exc).__name__}")
+                return orig_queue(blocks)
+            raise
 
     bp_mod.FreeKVCacheBlockQueue = _make_q
     kcu.FreeKVCacheBlockQueue = _make_q
@@ -171,11 +218,10 @@ def register() -> None:
     # Fail-closed request/miss boundary hook on KVCacheManager.get_computed_blocks + allocate_slots
     try:
         from vllm.v1.core.kv_cache_manager import KVCacheManager
-        from integrations.vllm_v1_caught_queue import _hash_u64
-
         import time as _time
+
         computed_blocks_by_req: dict[object, int] = {}
-        epoch_ms = float(os.environ.get("CAUGHT_DP_EPOCH_MS", "500"))
+        epoch_ms = cfg.dp.epoch_ms
         last_epoch_ts = [_time.monotonic()]
         first_req = [True]
         orig_get_computed = KVCacheManager.get_computed_blocks
@@ -192,7 +238,7 @@ def register() -> None:
             blocks_arr = getattr(bp, "blocks", None)
             evict_fn = getattr(bp, "_maybe_evict_cached_block", None)
             if blocks_arr is None or evict_fn is None:
-                return
+                raise AttributeError("BlockPool missing blocks or _maybe_evict_cached_block")
             for bid in evict_bids:
                 if 0 <= bid < len(blocks_arr):
                     blk = blocks_arr[bid]
@@ -201,18 +247,23 @@ def register() -> None:
 
         def _wrapped_get_computed(self, request, *args, **kwargs):
             res = orig_get_computed(self, request, *args, **kwargs)
+            if _FAIL_CLOSED_STATS["disabled"]:
+                return res
             try:
                 if res and hasattr(res[0], "blocks"):
                     computed_blocks_by_req[request.request_id] = len(res[0].blocks[0])
                 elif isinstance(res, tuple) and hasattr(res[0], "__len__"):
                     computed_blocks_by_req[request.request_id] = len(res[0])
-            except Exception:
-                pass
+            except Exception as exc:
+                if cfg.safety.fail_closed_fallback:
+                    _trip_fail_closed(f"get_computed_hook_error:{type(exc).__name__}")
+                else:
+                    raise
             return res
 
         def _wrapped_allocate_slots(self, request, num_new_tokens, *args, **kwargs):
-            tid = _hash_str_u64(getattr(request, "cache_salt", None))
-            if active_q_holder:
+            if not _FAIL_CLOSED_STATS["disabled"] and active_q_holder:
+                tid = _hash_str_u64(getattr(request, "cache_salt", None))
                 try:
                     q_cur = active_q_holder[-1]
                     if hasattr(q_cur, "_configured_tenants") and tid not in q_cur._configured_tenants:
@@ -230,14 +281,22 @@ def register() -> None:
                         q_cur.advance_epoch_clock(1)
                         last_epoch_ts[0] = now_ts
                         _drain_vllm_hash_evictions(self, q_cur)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    if cfg.safety.fail_closed_fallback:
+                        _trip_fail_closed(f"pre_alloc_hook_error:{type(exc).__name__}")
+                    else:
+                        raise
+
             res = orig_alloc(self, request, num_new_tokens, *args, **kwargs)
-            try:
-                if active_q_holder:
+
+            if not _FAIL_CLOSED_STATS["disabled"] and active_q_holder:
+                tid = _hash_str_u64(getattr(request, "cache_salt", None))
+                try:
                     q = active_q_holder[-1]
                     _drain_vllm_hash_evictions(self, q)
-                    req_blocks = self.coordinator.get_blocks(request.request_id)[0] if hasattr(self, "coordinator") else []
+                    if not hasattr(self, "coordinator"):
+                        raise AttributeError("KVCacheManager missing coordinator")
+                    req_blocks = self.coordinator.get_blocks(request.request_id)[0]
                     prompt_blocks = len(req_blocks)
                     if prompt_blocks > 0:
                         bhashes = [_hash_u64(getattr(b, "block_hash", None)) or 0 for b in req_blocks]
@@ -260,11 +319,14 @@ def register() -> None:
                             q._native.sentinel_observe_request(
                                 tid, root_h, prompt_blocks, had_miss, first_miss_idx, False, term_h
                             )
-            except Exception:
-                pass
+                except Exception as exc:
+                    if cfg.safety.fail_closed_fallback:
+                        _trip_fail_closed(f"post_alloc_hook_error:{type(exc).__name__}")
+                    else:
+                        raise
             return res
 
         KVCacheManager.get_computed_blocks = _wrapped_get_computed
         KVCacheManager.allocate_slots = _wrapped_allocate_slots
-    except Exception:
-        pass
+    except Exception as exc:
+        _trip_fail_closed(f"kv_manager_hook_error:{type(exc).__name__}")

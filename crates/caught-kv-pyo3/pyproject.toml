@@ -8,9 +8,13 @@ version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = []
 
+[project.scripts]
+caught-check = "caught_vllm.cli:main"
+
 [project.entry-points."vllm.general_plugins"]
 caught_kv = "caught_vllm:register"
 
 [tool.maturin]
 python-source = "python"
+python-packages = ["caught_kv_pyo3", "caught_vllm"]
 features = ["pyo3/extension-module"]

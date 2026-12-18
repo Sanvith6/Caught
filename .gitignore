@@ -16,3 +16,5 @@ target/
 benchmarks/tel_*.json
 benchmarks/sprint5_arm_*.json
 artifacts/
+local_disclosure/
+dist/

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -e
-source ~/caught-venv/bin/activate
+source "${CAUGHT_VENV:-$HOME/caught-venv}/bin/activate"
 export PATH="$HOME/.cargo/bin:$PATH"
-cd /mnt/c/project/Caught
+ROOT_DIR="${CAUGHT_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+cd "$ROOT_DIR"
 cat << 'EOF' > target/libpolicy.rs
 #![no_std]
 pub type PageMeta = u64;
@@ -37,12 +38,11 @@ pub extern "C" fn small_step(state: &mut PolicyState, meta: &mut PageMeta) -> u8
 pub extern "C" fn main_step(state: &mut PolicyState, meta: &mut PageMeta) -> u8 { candidate_main_step(state, meta) }
 EOF
 rustc -C panic=abort --crate-type=cdylib -O --edition=2021 target/libpolicy.rs -o target/libpolicy.so
-cd /mnt/c/project/Caught/crates/caught-kv-pyo3
+cd "$ROOT_DIR/crates/caught-kv-pyo3"
 maturin build --release
 pip install -q --force-reinstall target/wheels/*.whl
-cp ~/caught-venv/lib/python3.12/site-packages/caught_kv_pyo3/*.so /mnt/c/project/Caught/crates/caught-kv-pyo3/python/caught_kv_pyo3/
-cd /mnt/c/project/Caught
-export PYTHONPATH=/mnt/c/project/Caught:/mnt/c/project/Caught/crates/caught-kv-pyo3/python
+cd "$ROOT_DIR"
+export PYTHONPATH="$ROOT_DIR"
 export VLLM_USE_V1=1
 export VLLM_ENABLE_V1_MULTIPROCESSING=1
 
@@ -53,4 +53,4 @@ echo "=== ARM 2: ARC ==="
 CAUGHT_ARC_BENCH=1 python benchmarks/colab_t4_v5_regime_bench.py --arm arc --out-json target/rtx_arc.json --model Qwen/Qwen2.5-1.5B-Instruct-AWQ --gpu-memory-utilization 0.75 --max-model-len 2048 --num-gpu-blocks 256
 
 echo "=== ARM 3: CAUGHT-AUTO ==="
-CAUGHT_MODE=auto CAUGHT_KV_POLICY_PATH=/mnt/c/project/Caught/target/libpolicy.so CAUGHT_REPORT_PATH=/mnt/c/project/Caught/target/rtx_xray_report.json python benchmarks/colab_t4_v5_regime_bench.py --arm caught-auto --out-json target/rtx_caught_auto.json --model Qwen/Qwen2.5-1.5B-Instruct-AWQ --gpu-memory-utilization 0.75 --max-model-len 2048 --num-gpu-blocks 256
+CAUGHT_MODE=auto CAUGHT_KV_POLICY_PATH="$ROOT_DIR/target/libpolicy.so" CAUGHT_REPORT_PATH="$ROOT_DIR/target/rtx_xray_report.json" python benchmarks/colab_t4_v5_regime_bench.py --arm caught-auto --out-json target/rtx_caught_auto.json --model Qwen/Qwen2.5-1.5B-Instruct-AWQ --gpu-memory-utilization 0.75 --max-model-len 2048 --num-gpu-blocks 256

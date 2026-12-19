@@ -1,0 +1,16 @@
+[package]
+name = "caught-verifier"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "verifier"
+path = "src/main.rs"
+
+[[bin]]
+name = "policy-build"
+path = "src/bin/policy-build.rs"
+
+[dependencies]
+syn = { version = "2.0.119", features = ["full", "parsing"] }
+quote = "1"

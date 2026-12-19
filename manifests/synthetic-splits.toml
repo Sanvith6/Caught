@@ -1,0 +1,41 @@
+schema_version = 1
+hash = "sha256"
+
+[train]
+group_count = 3
+[[train.traces]]
+source_id = "correlated-scan"
+source_group = "synthetic/correlated-scan"
+path = "target/corpus/correlated-scan.bin"
+sha256 = "cfa40c65d3a05a9d6f23424d9fdb36b513028365204f234b1ba4afc2c51d330c"
+source_sha256 = "cfa40c65d3a05a9d6f23424d9fdb36b513028365204f234b1ba4afc2c51d330c"
+[[train.traces]]
+source_id = "get-skew"
+source_group = "synthetic/get-skew"
+path = "target/corpus/get-skew.bin"
+sha256 = "34b0aa0c535478247b36098d9234b3d259965d1270986ac628a9e85f14fcbadc"
+source_sha256 = "34b0aa0c535478247b36098d9234b3d259965d1270986ac628a9e85f14fcbadc"
+[[train.traces]]
+source_id = "interleaved-scan"
+source_group = "synthetic/interleaved-scan"
+path = "target/corpus/interleaved-scan.bin"
+sha256 = "de0255553d5f348a85744653747065ab5afd8170e49239406d429b7e8a1a6634"
+source_sha256 = "de0255553d5f348a85744653747065ab5afd8170e49239406d429b7e8a1a6634"
+
+[validation]
+group_count = 1
+[[validation.traces]]
+source_id = "cyclic-zipf"
+source_group = "synthetic/cyclic-zipf"
+path = "target/corpus/cyclic-zipf.bin"
+sha256 = "181c4e547c6b9e62feaaf6a6ea7285d9d15769dd8447d375b09ae3de87f8f536"
+source_sha256 = "181c4e547c6b9e62feaaf6a6ea7285d9d15769dd8447d375b09ae3de87f8f536"
+
+[locked_holdout]
+group_count = 1
+[[locked_holdout.traces]]
+source_id = "wide-scan"
+source_group = "synthetic/wide-scan"
+path = "target/corpus/wide-scan.bin"
+sha256 = "02e613abbe21bcacb051a8c3c2233def0ccfe23b861ed3d30c188bb37800a2a9"
+source_sha256 = "02e613abbe21bcacb051a8c3c2233def0ccfe23b861ed3d30c188bb37800a2a9"

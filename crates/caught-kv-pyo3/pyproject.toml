@@ -1,0 +1,26 @@
+[build-system]
+requires = ["maturin>=1.16,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "caught_kv_pyo3"
+version = "1.0.0"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+observability = ["prometheus-client>=0.20.0"]
+
+[project.scripts]
+caught-check = "caught_vllm.cli:main"
+caught-top = "caught_vllm.cli:top_main"
+caught-bench = "caught_vllm.bench:main"
+
+[project.entry-points."vllm.general_plugins"]
+caught_kv = "caught_vllm:register"
+
+[tool.maturin]
+python-source = "python"
+python-packages = ["caught_kv_pyo3", "caught_vllm"]
+features = ["pyo3/extension-module"]

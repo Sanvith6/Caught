@@ -1,0 +1,42 @@
+schema_version = 1
+hash = "sha256"
+purpose = "Train temporal-window samples; Validation and Holdout remain full and isolated"
+
+[train]
+group_count = 3
+[[train.traces]]
+source_id = "cloudphysics-w105"
+source_group = "cloudphysics/w105"
+path = "target/corpus/real-train-samples/cloudphysics-w105.bin"
+sha256 = "ebd47de78e7da4c8426b7716cfc70c939024ee3cbc2cca0b7d81a09157122607"
+source_sha256 = "f7a1c17a5842d0a6376aa73ac2af4aa41fc7c5253ddcc2ee31ccdf1650c77175"
+[[train.traces]]
+source_id = "cloudphysics-w86"
+source_group = "cloudphysics/w86"
+path = "target/corpus/real-train-samples/cloudphysics-w86.bin"
+sha256 = "81e16f1ced8892980b841b331e141f68fb5d418bb45e92917e4f38c9dbbd0e44"
+source_sha256 = "a040811f45429105839f82029788dad25ad75a3822965d0d2ae1938e25e83276"
+[[train.traces]]
+source_id = "cloudphysics-w87"
+source_group = "cloudphysics/w87"
+path = "target/corpus/real-train-samples/cloudphysics-w87.bin"
+sha256 = "4a9d091fa1c8502a7d6c22f595ef26a9e9ebb5ed490ed7546d918ac71b0ce251"
+source_sha256 = "4d28371e807577cbbdb1fa951b77b65012de09dc210d2895fa618234691291a2"
+
+[validation]
+group_count = 1
+[[validation.traces]]
+source_id = "cloudphysics-w89"
+source_group = "cloudphysics/w89"
+path = "target/public/cloudphysics/w89.bin"
+sha256 = "4d522c0bb42fdacd1080646b48c5bd27637eab4c80ace490e111b852fd4212cb"
+source_sha256 = "b63f7ea0221d8e8d129cba544f7e3417620b8697e6849b3e8f246f991c3741ae"
+
+[locked_holdout]
+group_count = 1
+[[locked_holdout.traces]]
+source_id = "cloudphysics-w103"
+source_group = "cloudphysics/w103"
+path = "target/public/cloudphysics/w103.bin"
+sha256 = "cc0331e2cfb9d848a1dc7e11c92134c84fe097d9978a37329128fa9a1d4804e3"
+source_sha256 = "c0991613a9fbbda2212914b5eee9574abb359a36faaef41f3a4bfadbb3d38cc0"

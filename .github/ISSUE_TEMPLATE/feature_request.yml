@@ -1,0 +1,25 @@
+name: Feature Request
+description: Propose a new capability, backend adapter, or observability improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What limitation or operator need does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the design, config surface, or API changes.
+    validations:
+      required: true
+  - type: textarea
+    id: security_impact
+    attributes:
+      label: Security / Zero-PII Impact
+      description: Does this affect isolation invariants, DP accounting, or telemetry contents?
+    validations:
+      required: true

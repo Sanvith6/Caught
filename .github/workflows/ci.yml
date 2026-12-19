@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    name: Rust Core Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run caught-kv-pyo3 unit & fuzz tests
+        run: cargo test --manifest-path crates/caught-kv-pyo3/Cargo.toml --no-default-features
+
+  python-cpu:
+    name: Python Wheel & CPU Suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install build & test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "maturin>=1.16,<2.0" "prometheus-client>=0.20.0" pytest
+      - name: Build target/libpolicy.so
+        run: |
+          mkdir -p target
+          cat << 'EOF' > target/libpolicy.rs
+          #![no_std]
+          pub type PageMeta = u64;
+          #[repr(C)]
+          pub struct PolicyState { pub regs: [u64; 8] }
+          #[repr(C)]
+          #[derive(Clone, Copy)]
+          pub struct AccessContext {
+              pub ghost_hit: bool,
+              pub ghost_age_bucket: u8,
+              pub is_sequential: bool,
+              pub stride_run: u8,
+              pub fill_ratio_pct: u8,
+              pub prefix_depth: u16,
+              pub prompt_blocks: u16,
+              pub prefill_cost_bucket: u8,
+          }
+          #[panic_handler]
+          fn panic(_: &core::panic::PanicInfo<'_>) -> ! { loop { core::hint::spin_loop(); } }
+          EOF
+          cat policies/finalist_kv.rs >> target/libpolicy.rs
+          cat << 'EOF' >> target/libpolicy.rs
+          #[no_mangle]
+          pub extern "C" fn admit(state: &mut PolicyState, ctx: AccessContext) -> u8 { candidate_admit(state, ctx) }
+          #[no_mangle]
+          pub extern "C" fn on_hit(state: &mut PolicyState, meta: &mut PageMeta, tier: u8, ctx: AccessContext) { candidate_on_hit(state, meta, tier, ctx) }
+          #[no_mangle]
+          pub extern "C" fn on_insert(state: &mut PolicyState, meta: &mut PageMeta, tier: u8, ctx: AccessContext) { candidate_on_insert(state, meta, tier, ctx) }
+          #[no_mangle]
+          pub extern "C" fn small_step(state: &mut PolicyState, meta: &mut PageMeta) -> u8 { candidate_small_step(state, meta) }
+          #[no_mangle]
+          pub extern "C" fn main_step(state: &mut PolicyState, meta: &mut PageMeta) -> u8 { candidate_main_step(state, meta) }
+          EOF
+          rustc -C panic=abort --crate-type=cdylib -O --edition=2021 target/libpolicy.rs -o target/libpolicy.so
+      - name: Build and install caught_kv_pyo3 wheel
+        run: |
+          cd crates/caught-kv-pyo3
+          maturin build --release
+          pip install --force-reinstall --no-deps target/wheels/caught_kv_pyo3-*.whl
+      - name: Run Red-Team, Fail-Closed & Observability suites
+        run: |
+          pytest -v tests/test_sprint5_5_redteam.py tests/test_sprint6_fail_closed.py tests/test_sprint7_observability.py
+      - name: Run CPU reproducible audit
+        run: caught-bench --suite cpu --config caught.yaml.example

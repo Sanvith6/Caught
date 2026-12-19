@@ -9,6 +9,8 @@ jobs:
   rust:
     name: Rust Core Tests
     runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -18,6 +20,8 @@ jobs:
   python-cpu:
     name: Python Wheel & CPU Suites
     runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,6 +34,8 @@ jobs:
           pip install "maturin>=1.16,<2.0" "prometheus-client>=0.20.0" pytest
       - name: Build target/libpolicy.so
         run: |
+          rustc --version
+          cargo --version
           mkdir -p target
           cat << 'EOF' > target/libpolicy.rs
           #![no_std]
@@ -72,6 +78,6 @@ jobs:
           pip install --force-reinstall --no-deps target/wheels/caught_kv_pyo3-*.whl
       - name: Run Red-Team, Fail-Closed & Observability suites
         run: |
-          pytest -v tests/test_sprint5_5_redteam.py tests/test_sprint6_fail_closed.py tests/test_sprint7_observability.py
+          python -m pytest -v tests/test_sprint5_5_redteam.py tests/test_sprint6_fail_closed.py tests/test_sprint7_observability.py
       - name: Run CPU reproducible audit
         run: caught-bench --suite cpu --config caught.yaml.example

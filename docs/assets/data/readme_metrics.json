@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "provenance": {
+    "artifacts/repro_sprint7c/report.json": {
+      "sha256": "9bc7a8357f592b3af1bb3bb2612aa845bd70e79a203e5abf1154ce476597c81c",
+      "bytes": 6515
+    },
+    "artifacts/repro_sprint7c/telemetry_snapshot.json": {
+      "sha256": "5a7976f250f3c2ef8f30cc669cfab407d6b88973c3da753ceecad2187a9b086c",
+      "bytes": 336
+    },
+    "benchmarks/sprint5_live_pareto_results.json": {
+      "sha256": "bf3524322047f0aa76ba6abc4954690923278541d7cb232d520131d1b4e471d1",
+      "bytes": 21345
+    },
+    "benchmarks/sprint5_5_live_stress.py": {
+      "sha256": "4141aa717e7ef1347dea84ef9957e448650061541fb0155606119fadd024a706",
+      "bytes": 8839
+    },
+    "report_timestamp_utc": "20261217_203056"
+  },
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "vram": "4096 MiB",
+    "vllm": "0.19.0",
+    "model": "Qwen/Qwen2.5-1.5B-Instruct-AWQ",
+    "num_gpu_blocks_override": 256
+  },
+  "test4b": {
+    "stock": {
+      "r2_all": 0.995300779534038,
+      "r2_post": 0.9946749830876127,
+      "gt_r2_all": 1.0,
+      "gt_r2_post": 1.0,
+      "mi_mm": 2.208363275084507,
+      "cls5_pct": 100.0,
+      "honest_hit_pct": 0.0
+    },
+    "caught": {
+      "r2_all": 0.07646557695523054,
+      "r2_post": 0.05702390131071705,
+      "gt_r2_all": 0.04680220658466697,
+      "gt_r2_post": 0.0,
+      "mi_mm": 0.08518820759269824,
+      "cls5_pct": 23.333333333333332,
+      "honest_hit_pct": 27.401574803149607,
+      "locked": 1,
+      "honest_false_locks": 0,
+      "delta_sync_4b": 0,
+      "delta_emerg_4b": 0
+    }
+  },
+  "test4a": {
+    "bit_exact": "32/32",
+    "crashes": 0,
+    "idle_conservation_blocks": 256,
+    "breakdown": {
+      "total_active_blocks": 1,
+      "virgin_blocks": 58,
+      "total_cached_free_blocks": 197,
+      "sum_leases": 208
+    },
+    "delta_sync_4a": 43,
+    "delta_emerg_4a": 43
+  },
+  "pareto": {
+    "stock_vllm": {
+      "label": "Stock vLLM (cache_salt)",
+      "gt_r2_post": 1.0,
+      "r2_post": 0.9915670214702179,
+      "acc_5class_pct": 100.0,
+      "hit_rate_pct": 85.75732217573221,
+      "p50_ttft_ms": 18.61849900001289,
+      "p95_ttft_ms": 60.38914499998782
+    },
+    "static_50_50": {
+      "label": "Static 50/50 Partition",
+      "gt_r2_post": 0.0,
+      "r2_post": 0.04866460298034697,
+      "acc_5class_pct": 28.571428571428573,
+      "hit_rate_pct": 0.4686192468619247,
+      "p50_ttft_ms": 64.53160899997101,
+      "p95_ttft_ms": 69.09885499999291
+    },
+    "elastic_no_dp": {
+      "label": "Elastic Leases, no DP",
+      "gt_r2_post": 0.7744720155358616,
+      "r2_post": 0.7543792424425559,
+      "acc_5class_pct": 60.0,
+      "hit_rate_pct": 80.05020920502092,
+      "p50_ttft_ms": 18.38585600000897,
+      "p95_ttft_ms": 61.17776500002492
+    },
+    "caught_oblivious": {
+      "label": "Caught-Oblivious",
+      "gt_r2_post": 0.0,
+      "r2_post": 0.0,
+      "acc_5class_pct": 28.571428571428573,
+      "hit_rate_pct": 78.30962343096235,
+      "p50_ttft_ms": 18.585411999993084,
+      "p95_ttft_ms": 63.323936000074355
+    }
+  },
+  "telemetry": {
+    "total_blocks": 256,
+    "dp_epochs_total": 100,
+    "active_tenants": 17,
+    "locked_tenants": 1,
+    "sum_leases_blocks": 208,
+    "fail_closed_fallbacks": 0,
+    "sync_fallbacks": 43,
+    "emergency_fallbacks": 43
+  },
+  "config": {
+    "epsilon": 0.5
+  },
+  "caught_check": {
+    "ok": true,
+    "exit_code": 0,
+    "caught_vllm_version": "0.9.0-rc1",
+    "caught_kv_pyo3_version": "1.0.0",
+    "shadowing_sos_count": 0,
+    "vllm_version": "0.19.0",
+    "hooks_compatible": true,
+    "missing_hooks_count": 0,
+    "errors_count": 0,
+    "config_mode": "oblivious",
+    "epsilon": 0.5
+  },
+  "caught_top_table": "+----------------------------------+----------------------+\n| Caught-Oblivious Live Audit      | Value                |\n+----------------------------------+----------------------+\n| Mode                             | oblivious            |\n| DP Epochs                        | 100                  |\n| Active / Locked Tenants          | 17 / 1                |\n| Lease Blocks (sum / total)       | 208 / 256            |\n| Fallbacks (fail_closed/sync/emg) | 0 / 43 / 43           |\n+----------------------------------+----------------------+\nSentinel Locks (zero-PII hash -> reason/count):\n  - 0xd01e0655620d: track1_mirror_sweep"
+}

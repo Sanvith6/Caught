@@ -1,56 +1,61 @@
-<div align="center">
+<p align="center">
+  <img src="docs/assets/hero-banner.svg" alt="Caught-Oblivious: Zero-Fork Differentially Private KV-Cache Isolation for Multi-Tenant vLLM" width="100%">
+</p>
 
-# Caught-Oblivious
+<p align="center">
+  <a href="https://github.com/Sanvith6/Caught/actions/workflows/ci.yml"><img src="https://github.com/Sanvith6/Caught/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/release-v1.0.0-3FB950?style=flat-square" alt="Release v1.0.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-58A6FF?style=flat-square" alt="License Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/Rust-1.75%2B-F74C00?style=flat-square&logo=rust&logoColor=white" alt="Rust 1.75+">
+  <img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+">
+  <img src="https://img.shields.io/badge/vLLM-0.19.0%20tested-6E44FF?style=flat-square" alt="vLLM 0.19.0">
+</p>
 
-**Zero-fork, differentially private KV-cache isolation for multi-tenant vLLM**
+<p align="center">
+  <b>Eliminate cross-tenant KV-cache timing side channels in multi-tenant vLLM—with zero fork, near-stock latency, and fail-closed safety.</b>
+</p>
 
-[![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/Rust-1.75%2B-orange.svg)](https://www.rust-lang.org)
-[![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](https://www.python.org)
-[![vLLM](https://img.shields.io/badge/vLLM-0.19.0%20tested-6E44FF.svg)](https://github.com/vllm-project/vllm)
-[![Release](https://img.shields.io/badge/Release-v1.0.0-success.svg)](CHANGELOG.md)
-
-[Architecture](#architecture) | [Benchmarks](#benchmarks) | [Quickstart](#quickstart) | [Configuration](#configuration) | [Security](#security) | [Contributing](#contributing)
-
-</div>
-
----
-
-## The Problem
-
-- **`cache_salt` isolates reads, not evictions:** In stock `vLLM` V1 (`0.19.0`), `cache_salt` namespaces prefix block hashes across tenants so Tenant A cannot hit Tenant B's cached tokens—but all tenants still share one global LRU `FreeKVCacheBlockQueue`.
-- **Global LRU leaks active workload volume:** A co-resident attacker can prime a bank of unique prompts, wait across turns, and re-probe them via wall-clock TTFT (`Prime+Probe`) to recover a victim's prefill size with **`R² = 0.995`**, **`GT_R2_post = 1.000`**, and **`100.0%`** 5-class accuracy on live CUDA hardware.
-- **Static partitioning destroys serving economics:** Hard 50/50 KV slicing stops cross-tenant hits but collapses bursty honest prefix-cache hit rates (`85.76%` -> `0.47%`) and inflates median TTFT **`3.47x`** (`18.62 ms` -> `64.53 ms`, measured in `benchmarks/sprint5_live_pareto_results.json`).
-
----
-
-## Architecture
-
-Caught-Oblivious attaches via `vllm.general_plugins` (`caught_kv = "caught_vllm:register"`) with zero upstream `vLLM` source patches.
-
-```mermaid
-flowchart LR
-    BP["vLLM V1 BlockPool"] --> FC["caught_vllm Fail-Closed Boundary"]
-    subgraph RS["Rust PyO3 Core (crates/caught-kv-pyo3)"]
-        direction LR
-        L["lease.rs<br/>KV-Cgroups Lease Plane"] --> D["dp_epoch.rs<br/>Exogenous-Clock DP Rebalancer"]
-        D --> S["sentinel.rs<br/>Zero-PII Multi-Track Detector"]
-    end
-    FC --> RS
-    RS --> OBS["caught_oblivious_* Prometheus<br/>&amp; caught-top CLI"]
-    FC -. "on error / drift" .-> LRU["Stock vLLM LRU"]
-```
-
-- **KV-Cgroups Lease Plane (`lease.rs`):** Partitions free blocks into per-tenant virtual buckets bounded by `sum(leases) <= elastic_capacity`, plus an anonymous ephemeral scratch reserve (`scratch_reserve`) so normal allocations never steal from neighbors.
-- **Exogenous-Clock DP Elastic Rebalancer (`dp_epoch.rs`):** Reallocates slack capacity on wall-clock epochs (`epoch_ms`) using Laplace-perturbed demand (`epsilon`), enforces a cumulative privacy-budget freeze, and scales floors proportionally under N-tenant overcommitment.
-- **Zero-PII Multi-Track Sentinel (`sentinel.rs`):** Detects mirror-sweep probing (Track 1) and persistent root/suffix-mutation eviction churn (Tracks 2 & 3) strictly from block hashes and Ghost metadata—never raw prompts or tenant plaintext—and sandboxes offenders to a fixed lease.
-- **Fail-Closed Guarantee:** Any config error, missing `vLLM` attribute, or Rust boundary exception increments `fail_closed_fallbacks`, emits one zero-PII warning, and delegates straight to stock `vLLM` LRU with zero dropped requests.
+<p align="center">
+  <a href="#why-it-exists">Why It Exists</a> •
+  <a href="#live-gpu-proof">Live GPU Proof</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#quickstart">Quickstart</a> •
+  <a href="#cli--observability">CLI &amp; Observability</a> •
+  <a href="#security">Security</a>
+</p>
 
 ---
 
-## Benchmarks
+## Why It Exists
 
-Measured on **`NVIDIA GeForce RTX 3050 Laptop GPU, 4096 MiB, 610.60`** (`vllm==0.19.0`, `Qwen/Qwen2.5-1.5B-Instruct-AWQ`, `num_gpu_blocks_override=256`, `CAUGHT_CONFIG=caught.yaml.example`). All values below come directly from `artifacts/repro_sprint7c/report.json`.
+> [!IMPORTANT]
+> **The problem nobody notices:** `vLLM`'s `cache_salt` isolates prefix-cache *reads*, **not** *evictions*. All tenants still share one global LRU `FreeKVCacheBlockQueue`, so a co-resident attacker running `Prime+Probe` over wall-clock TTFT recovers a neighbor's prefill volume at **`R² = 0.995`** (`GT R² = 1.000`, **`100.0%`** 5-class accuracy) on live CUDA hardware.
+
+| Approach | Side-Channel Leakage (`GT R²`) | Honest Cache Reuse | P50 TTFT (vs. Stock) | Upstream Fork? |
+| :--- | ---: | ---: | ---: | :---: |
+| **Stock vLLM (`cache_salt`)** | `1.000` (Leaky) | `85.76%` | `18.62 ms` (`1.00×`) | None |
+| **Static 50/50 Partition** | `0.000` (Safe) | `0.47%` | `64.53 ms` (`3.47×` slower) | Custom |
+| **Caught-Oblivious `v1.0.0`** | **`0.000` (Safe)** | **`78.31%`** | **`18.59 ms` (`1.00×`)** | **None** |
+
+<sub>4-arm live Pareto metrics from <a href="benchmarks/sprint5_live_pareto_results.json"><code>benchmarks/sprint5_live_pareto_results.json</code></a> (`Qwen/Qwen2.5-1.5B-Instruct-AWQ`, `vllm==0.19.0`, `num_gpu_blocks_override=256`).</sub>
+
+---
+
+## Live GPU Proof
+
+Measured on **`NVIDIA GeForce RTX 3050 Laptop GPU (4096 MiB)`** with `vllm==0.19.0`, `Qwen/Qwen2.5-1.5B-Instruct-AWQ`, `num_gpu_blocks_override=256`, and `CAUGHT_CONFIG=caught.yaml.example`. All numbers are extracted programmatically into [`docs/assets/data/readme_metrics.json`](docs/assets/data/readme_metrics.json) by [`scripts/generate_readme_assets.py`](scripts/generate_readme_assets.py).
+
+<p align="center">
+  <img src="docs/assets/attack-vs-defense.png" alt="Live Prime+Probe attack vs. defense on RTX 3050" width="100%">
+  <br>
+  <sub><b>Test 4B (Loaded 6-Tenant Attack):</b> Caught-Oblivious collapses ground-truth leakage from <code>1.000 → 0.000</code> and 5-class spy accuracy from <code>100.0% → 23.3%</code> (near 20% random chance), locks <code>1/1</code> spy with <code>0/4</code> honest false-locks, and keeps honest background tenants caching at <code>27.40%</code> vs. <code>0.00%</code> on Stock vLLM.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/pareto-frontier.png" alt="Privacy vs. cache reuse and latency Pareto frontier" width="100%">
+  <br>
+  <sub><b>4-Arm Privacy / Performance Pareto:</b> Hard static partitioning destroys reuse (<code>0.47%</code>) and inflates P50 TTFT <code>3.47×</code>. Elastic leases without DP still leak (<code>GT R² = 0.774</code>). Caught-Oblivious lands in the sweet spot: <code>GT R² = 0.000</code>, <code>78.31%</code> reuse, and <code>18.59 ms</code> P50 TTFT.</sub>
+</p>
 
 ### Test 4B — Loaded 6-Tenant Security Attack
 
@@ -58,80 +63,86 @@ Four honest background tenants + `victim-bank` + `attacker-spy` sharing a 256-bl
 
 | Metric | Stock vLLM (`cache_salt`) | Caught-Oblivious `v1.0.0` |
 | :--- | ---: | ---: |
-| `R2_all` (Blind TTFT) | `0.995` | `0.076` |
+| `R2_all` (Blind TTFT) | `0.995` | **`0.076`** |
 | `R2_post` (Post-lock TTFT) | `0.995` | **`0.057`** |
 | `GT_R2_post` (Ground-truth evicted blocks) | `1.000` | **`0.000`** |
 | `MI_mm` (Minimax MI, bits) | `2.208` | **`0.085`** |
-| `5-Cls%` (5-class secret accuracy) | `100.0%` | **`23.3%`** |
+| `5-Cls%` (5-class secret accuracy; random = `20%`) | `100.0%` | **`23.3%`** |
 | `honest_hit%` (Background cache hit rate) | `0.00%` | **`27.40%`** |
 | `locked` (Sentinel locks) | `0` | **`1`** |
 | `honest_false_locks` | `0` | **`0/4`** |
-| `delta_sync_4b` | `0` | **`0`** |
-| `delta_emerg_4b` | `0` | **`0`** |
+| `delta_sync_4b` / `delta_emerg_4b` | `0` / `0` | **`0` / `0`** |
 
+> [!NOTE]
 > **Test 4A (Overcommit Continuous Batching — 32 reqs / 256 blocks):** `32/32` bit-exact greedy equivalence, `0` crashes, exact idle block conservation (`256` = `1` active + `58` virgin + `197` cached free; `sum_leases=208`). Peak in-flight active demand (`205/256`) exceeded `scratch_reserve` (`48`), legitimately triggering `delta_sync_4a=43` / `delta_emerg_4a=43` Branch 4 safety-valve borrows to preserve vLLM's non-empty `popleft` invariant without crashing.
 
-### Reproduce
-
 ```bash
-# Deterministic CPU audit (Red-Team + report artifacts)
-caught-bench --suite cpu --config caught.yaml.example
-
-# Full live CUDA audit (Test 4A + Test 4B + telemetry snapshot)
-VLLM_PLUGINS=caught_kv caught-bench --suite live-gpu --config caught.yaml.example
+caught-bench --suite cpu --config caught.yaml.example                                # deterministic CPU audit
+VLLM_PLUGINS=caught_kv caught-bench --suite live-gpu --config caught.yaml.example    # full live CUDA audit
 ```
+
+---
+
+## Architecture
+
+Caught-Oblivious attaches via `vllm.general_plugins` (`caught_kv = "caught_vllm:register"`) with zero upstream `vLLM` source patches.
+
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="Caught-Oblivious architecture diagram" width="100%">
+</p>
+
+- **KV-Cgroups Lease Plane (`lease.rs`):** Partitions free blocks into per-tenant virtual buckets bounded by `sum(leases) <= elastic_capacity` (`208` elastic + `48` anonymous ephemeral scratch blocks in the 256-block profile), so normal allocations never evict neighbors.
+- **Exogenous-Clock DP Rebalancer (`dp_epoch.rs`):** Reallocates slack capacity on wall-clock epochs (`epoch_ms`) using Laplace-perturbed demand (`epsilon`), enforces a cumulative privacy-budget freeze, and scales floors proportionally under N-tenant overcommitment.
+- **Zero-PII 2-Track Sentinel (`sentinel.rs`):** Detects mirror-sweep probing (Track 1) and persistent root/suffix-mutation eviction churn (Track 2/3) strictly from block hashes and Ghost metadata—never raw prompts or tenant plaintext—and sandboxes offenders to a fixed lease.
+- **Fail-Closed Zero-Downtime Boundary (`caught_vllm`):** Any config error, missing `vLLM` attribute, or Rust boundary exception increments `fail_closed_fallbacks`, emits one zero-PII warning, and delegates directly to Stock vLLM LRU with zero dropped requests.
 
 ---
 
 ## Quickstart
 
-### Prerequisites
-- Rust toolchain (`1.75+`; repo pins `1.99.1` via `rust-toolchain.toml`)
-- Python `3.12+` (minimum `>=3.10` in `pyproject.toml`)
-- `maturin>=1.16,<2.0`
-- `vllm==0.19.0` (for live serving and GPU benchmarks)
-
-### Build & Install
+**1. Build the Rust PyO3 wheel** (requires Rust `1.75+`, Python `3.12+` / min `>=3.10`, `maturin>=1.16,<2.0`):
 
 ```bash
-cd crates/caught-kv-pyo3
-maturin build --release
-pip install --force-reinstall --no-deps target/wheels/caught_kv_pyo3-*.whl
-cd ../..
+cd crates/caught-kv-pyo3 && maturin build --release && cd ../..
 ```
 
-Optional Prometheus exporter dependency:
+**2. Install the wheel** (plus optional Prometheus exporter):
 
 ```bash
-pip install "prometheus-client>=0.20.0"
+pip install --force-reinstall --no-deps crates/caught-kv-pyo3/target/wheels/caught_kv_pyo3-*.whl
+pip install "prometheus-client>=0.20.0"   # optional: zero-PII /metrics exporter
 ```
 
-### Run with Explicit Plugin Allowlisting
+**3. Enable explicitly via `VLLM_PLUGINS=caught_kv` and serve:**
 
 ```bash
 cp caught.yaml.example caught.yaml
 export VLLM_PLUGINS=caught_kv
 export CAUGHT_CONFIG="$PWD/caught.yaml"
 
-# Verify wheel health, vLLM hooks, config resolution, and zero .so shadowing
-caught-check
-```
-
-> Note: The registered `vllm.general_plugins` entrypoint name in `crates/caught-kv-pyo3/pyproject.toml` is `caught_kv`. Always set `VLLM_PLUGINS=caught_kv` in production to prevent untrusted plugins from auto-loading.
-
-### Monitor Live Telemetry
-
-```bash
-# Single-frame audit from an atomic JSON snapshot
-caught-top --source /path/to/telemetry_snapshot.json --once
-
-# Scrape a Prometheus /metrics endpoint
-caught-top --source http://127.0.0.1:9090/metrics --interval 1.0
+caught-check                               # verify wheel, .so shadowing, vLLM hooks & config
+vllm serve Qwen/Qwen2.5-1.5B-Instruct-AWQ  # zero-fork drop-in launch
 ```
 
 ---
 
-## Configuration
+## CLI & Observability
+
+<p align="center">
+  <img src="docs/assets/terminal-demo.svg" alt="caught-check and caught-top --once terminal demo" width="100%">
+</p>
+
+```bash
+caught-top --source /path/to/telemetry_snapshot.json --once         # single-frame audit
+caught-top --source http://127.0.0.1:9090/metrics --interval 1.0    # live Prometheus scraper
+```
+
+---
+
+## Reference
+
+<details>
+<summary><b>Configuration (<code>caught.yaml</code>), Precedence &amp; Capacity Sizing Formula</b></summary>
 
 Precedence is strictly: **`CAUGHT_*` env vars > `CAUGHT_CONFIG` (`caught.yaml`) > safe defaults**. Invalid values (e.g., `epsilon <= 0`, `min_track1_reprobes < 6`, unknown keys) trigger a startup error or fail-closed fallback to stock LRU.
 
@@ -156,11 +167,14 @@ telemetry:
   snapshot_path: ""        # Optional atomic JSON snapshot path for caught-top
 ```
 
-### Capacity Sizing & Fallback Semantics
 - **Capacity Sizing Formula:** Keep `total_blocks >= elastic_cap + peak_in_flight_active_blocks` (tuned via vLLM `--max-num-seqs` and `--max-num-batched-tokens`) to maintain zero emergency borrows under burst load.
 - **`emergency_cross_evictions` Subset Semantics:** `emergency_cross_evictions` is a strict subset of `sync_cross_tenant_evictions`. It increments only in Branch 4 when `virgin_q == 0` and the requesting tenant holds `req_cached == 0`.
 
-### Zero-PII Prometheus Metrics
+</details>
+
+<details>
+<summary><b>Zero-PII Prometheus Metrics (<code>caught_oblivious_*</code>)</b></summary>
+
 Metrics are lazily registered (never at import time) and prefixed with `caught_oblivious_` so upstream `unregister_vllm_metrics()` cannot strip them:
 
 - `caught_oblivious_dp_epochs_total` (Counter)
@@ -172,9 +186,10 @@ Metrics are lazily registered (never at import time) and prefixed with `caught_o
 - `caught_oblivious_sync_fallbacks_total` (Counter)
 - `caught_oblivious_emergency_fallbacks_total` (Counter)
 
----
+</details>
 
-## Repository Layout
+<details>
+<summary><b>Repository Layout</b></summary>
 
 ```text
 .
@@ -183,11 +198,11 @@ Metrics are lazily registered (never at import time) and prefixed with `caught_o
 │   ├── python/caught_vllm/         # __init__.py, config.py, metrics.py, cli.py, bench.py
 │   ├── Cargo.toml
 │   └── pyproject.toml
-├── benchmarks/                     # Live CUDA & offline benchmark harnesses
-├── docs/                           # THREAT_MODEL.md, corpora.md
+├── benchmarks/                     # Live CUDA & offline benchmark harnesses + Pareto JSON
+├── docs/                           # THREAT_MODEL.md, corpora.md, assets/ (SVGs, charts, metrics snapshot)
 ├── integrations/                   # vLLM V1 FreeKVCacheBlockQueue adapter
 ├── policies/                       # #![no_std] KV eviction policies
-├── scripts/                        # repro_audit.py, build_reviewer_bundle.py
+├── scripts/                        # generate_readme_assets.py, readme_svg.py, repro_audit.py, build_reviewer_bundle.py
 ├── tests/                          # Red-team, fail-closed, observability & adapter suites
 ├── caught.yaml.example             # Annotated configuration template
 ├── CHANGELOG.md
@@ -197,28 +212,10 @@ Metrics are lazily registered (never at import time) and prefixed with `caught_o
 └── SECURITY.md
 ```
 
----
+</details>
 
-## Security
-
-- **Threat Model & Boundary Matrix:** [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)
-- **Vulnerability Disclosure & Hardening:** [SECURITY.md](SECURITY.md)
-- **Release History:** [CHANGELOG.md](CHANGELOG.md)
-
-### Roadmap
-
-| Version | Status | Scope |
-| :--- | :---: | :--- |
-| **v1.0.0** | Complete | Zero-fork vLLM V1 plugin, KV-Cgroups lease plane, exogenous DP rebalancer, zero-PII Sentinel, fail-closed hooks, `caught.yaml`, Prometheus exporter, `caught-check`, `caught-top`, `caught-bench` |
-| **v2.0** | Planned | 7B–70B multi-GPU validation, TEE integration, formal `(epsilon, delta)`-DP proof, `SGLang` backend |
-
----
-
-## Contributing
-
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening a pull request.
-
-## Citation
+<details>
+<summary><b>BibTeX Citation</b></summary>
 
 ```bibtex
 @software{caught_oblivious_2026,
@@ -231,6 +228,21 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [C
 }
 ```
 
-## License
+</details>
 
-Licensed under the [Apache License, Version 2.0](LICENSE).
+---
+
+## Security
+
+- **Threat Model & Boundary Matrix:** [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)
+- **Vulnerability Disclosure & Hardening:** [SECURITY.md](SECURITY.md)
+- **Release History:** [CHANGELOG.md](CHANGELOG.md)
+- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- **License:** [Apache License, Version 2.0](LICENSE)
+
+### Roadmap
+
+| Version | Status | Scope |
+| :--- | :---: | :--- |
+| **v1.0.0** | Complete | Zero-fork vLLM V1 plugin, KV-Cgroups lease plane, exogenous DP rebalancer, zero-PII Sentinel, fail-closed hooks, `caught.yaml`, Prometheus exporter, `caught-check`, `caught-top`, `caught-bench` |
+| **v2.0** | Planned | 7B–70B multi-GPU validation, TEE integration, formal `(ε, δ)`-DP proof, `SGLang` backend |

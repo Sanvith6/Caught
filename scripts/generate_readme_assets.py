@@ -48,6 +48,7 @@ import readme_svg as rs  # noqa: E402
 ASSETS = ROOT / "docs" / "assets"
 SNAPSHOT = ASSETS / "data" / "readme_metrics.json"
 SRC_REPORT = ROOT / "artifacts" / "repro_sprint7c" / "report.json"
+SRC_L4_REPORT = ROOT / "docs" / "benchmarks" / "repro_l4_7b" / "report.json"
 SRC_TELEMETRY = ROOT / "artifacts" / "repro_sprint7c" / "telemetry_snapshot.json"
 SRC_PARETO = ROOT / "benchmarks" / "sprint5_live_pareto_results.json"
 SRC_STRESS = ROOT / "benchmarks" / "sprint5_5_live_stress.py"
@@ -86,9 +87,15 @@ def _parse_stress_config() -> dict[str, Any]:
     src = SRC_STRESS.read_text(encoding="utf-8")
     model = re.search(r'model="([^"]+)"', src)
     blocks = re.search(r"num_gpu_blocks_override=(\d+)", src)
-    if not model or not blocks:
-        raise ValueError(f"could not parse model / num_gpu_blocks_override from {SRC_STRESS.name}")
-    return {"model": model.group(1), "num_gpu_blocks_override": int(blocks.group(1))}
+    if model and blocks:
+        return {"model": model.group(1), "num_gpu_blocks_override": int(blocks.group(1))}
+    # Sprint 10 refactored rtx3050-4gb defaults into PROFILES["rtx3050-4gb"].
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from benchmarks.sprint5_5_live_stress import PROFILES
+
+    p = PROFILES["rtx3050-4gb"]
+    return {"model": p.model, "num_gpu_blocks_override": int(p.num_blocks)}
 
 
 def _run_caught_check() -> tuple[dict[str, Any], str]:
@@ -402,9 +409,72 @@ def _svg_size(p: Path) -> tuple[int, int]:
     return int(mt.group(1)), int(mt.group(2))
 
 
+def l4_scaling_chart(m: dict[str, Any]) -> None:
+    if not SRC_L4_REPORT.exists():
+        return
+    l4 = json.loads(SRC_L4_REPORT.read_text(encoding="utf-8"))
+    rtx_4a, rtx_4b = m["test4a"], m["test4b"]
+    l4_4a, l4_4b = l4["results"]["test_4a"], l4["results"]["test_4b"]
+
+    fig, (a1, a2, a3) = plt.subplots(1, 3, figsize=(13.2, 5.2))
+    fig.subplots_adjust(left=0.06, right=0.97, top=0.76, bottom=0.18, wspace=0.30)
+    fig.text(0.03, 0.93, "Scaling from 4 GB RTX 3050 to 24 GB NVIDIA L4 (Qwen2.5-7B-Instruct)", fontsize=15.5,
+             fontweight="bold", color=rs.TEXT)
+    fig.text(0.03, 0.865,
+             "vLLM 0.19.0 · Zero-fork cp310-abi3 wheel · Proper scratch_reserve sizing eliminates Test 4A emergency borrows",
+             fontsize=9.8, color=rs.MUTED)
+
+    x = [0, 1]
+    w = 0.34
+    labels = ["RTX 3050 (4 GB)\n1.5B · 256 blocks", "NVIDIA L4 (24 GB)\n7B · 2,048 blocks"]
+
+    # Panel 1: Ground-truth R2_post
+    st_r2 = [rtx_4b["stock"]["gt_r2_post"], l4_4b["stock_vllm"]["gt_r2_post"]]
+    ca_r2 = [rtx_4b["caught"]["gt_r2_post"], l4_4b["caught_oblivious"]["gt_r2_post"]]
+    a1.bar([i - w / 2 for i in x], st_r2, w, color=STOCK_C, label="Stock (cache_salt)", zorder=3)
+    a1.bar([i + w / 2 for i in x], ca_r2, w, color=CAUGHT_C, label="Caught-Oblivious", zorder=3)
+    a1.set_xticks(x, labels, fontsize=9)
+    a1.set_ylim(0, 1.25)
+    a1.set_ylabel("GT R²_post  (↓ better)")
+    a1.set_title("Side-channel leakage", loc="left", fontsize=11.5, color=rs.TEXT, pad=8)
+    a1.grid(axis="y", zorder=0, linewidth=0.8)
+    for i, (sv, cv) in enumerate(zip(st_r2, ca_r2)):
+        a1.text(i - w / 2, sv + 0.03, f"{sv:.3f}", ha="center", fontsize=8.8, fontweight="bold", color=rs.TEXT)
+        a1.text(i + w / 2, cv + 0.03, f"{cv:.3f}", ha="center", fontsize=8.8, fontweight="bold", color=CAUGHT_C)
+    a1.legend(loc="upper right", frameon=False, fontsize=8.2)
+
+    # Panel 2: Honest hit rate (%)
+    st_h = [rtx_4b["stock"]["honest_hit_pct"], l4_4b["stock_vllm"]["honest_hit_pct"]]
+    ca_h = [rtx_4b["caught"]["honest_hit_pct"], l4_4b["caught_oblivious"]["honest_hit_pct"]]
+    a2.bar([i - w / 2 for i in x], st_h, w, color=STOCK_C, zorder=3)
+    a2.bar([i + w / 2 for i in x], ca_h, w, color=CAUGHT_C, zorder=3)
+    a2.set_xticks(x, labels, fontsize=9)
+    a2.set_ylim(0, max(ca_h) * 1.35)
+    a2.set_ylabel("Honest cache hit rate (%)  (↑ better)")
+    a2.set_title("Honest background utility", loc="left", fontsize=11.5, color=rs.TEXT, pad=8)
+    a2.grid(axis="y", zorder=0, linewidth=0.8)
+    for i, (sv, cv) in enumerate(zip(st_h, ca_h)):
+        a2.text(i - w / 2, sv + 0.8, f"{sv:.2f}%", ha="center", fontsize=8.8, fontweight="bold", color=rs.TEXT)
+        a2.text(i + w / 2, cv + 0.8, f"{cv:.2f}%", ha="center", fontsize=8.8, fontweight="bold", color=CAUGHT_C)
+
+    # Panel 3: Test 4A emergency borrows
+    emg = [rtx_4a["delta_emerg_4a"], l4_4a["delta_emerg_4a"]]
+    cols = [rs.AMBER, CAUGHT_C]
+    a3.bar(x, emg, width=0.52, color=cols, zorder=3)
+    a3.set_xticks(x, ["RTX 3050\nscratch=48 (<205)", "NVIDIA L4\nscratch=384 (>205)"], fontsize=9)
+    a3.set_ylim(0, max(emg) * 1.35)
+    a3.set_ylabel("Emergency cross-evictions  (↓ better)")
+    a3.set_title("Test 4A burst borrows (32 reqs)", loc="left", fontsize=11.5, color=rs.TEXT, pad=8)
+    a3.grid(axis="y", zorder=0, linewidth=0.8)
+    for i, v in enumerate(emg):
+        a3.text(i, v + 1.5, f"{v}", ha="center", fontsize=11, fontweight="bold", color=cols[i])
+    _save(fig, "l4-7b-scaling.png")
+
+
 EXPECTED = {
     "hero-banner.svg": (1200, 320), "architecture.svg": (1100, 420), "terminal-demo.svg": (960, 380),
     "social-preview.png": (1280, 640), "attack-vs-defense.png": None, "pareto-frontier.png": None,
+    "l4-7b-scaling.png": None,
 }
 
 
@@ -438,6 +508,7 @@ def main(argv: list[str] | None = None) -> int:
         (ASSETS / name).write_text(fn(m), encoding="utf-8")
     attack_vs_defense(m)
     pareto_frontier(m)
+    l4_scaling_chart(m)
     social_preview(m)
     for name, size, dims in verify():
         print(f"ok  docs/assets/{name:<24} {size / 1024:7.1f} KiB  {dims[0]}x{dims[1]}")

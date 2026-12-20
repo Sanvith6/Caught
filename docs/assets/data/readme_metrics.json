@@ -14,8 +14,8 @@
       "bytes": 21345
     },
     "benchmarks/sprint5_5_live_stress.py": {
-      "sha256": "4141aa717e7ef1347dea84ef9957e448650061541fb0155606119fadd024a706",
-      "bytes": 8839
+      "sha256": "a87d5b12360281fdf3bef1416b75f318e1a15d823c0e82bd20207d0830f27af7",
+      "bytes": 15021
     },
     "report_timestamp_utc": "20261217_203056"
   },
@@ -117,8 +117,8 @@
   "caught_check": {
     "ok": true,
     "exit_code": 0,
-    "caught_vllm_version": "0.9.0-rc1",
-    "caught_kv_pyo3_version": "1.0.0",
+    "caught_vllm_version": "1.1.0rc2",
+    "caught_kv_pyo3_version": "1.1.0rc2",
     "shadowing_sos_count": 0,
     "vllm_version": "0.19.0",
     "hooks_compatible": true,

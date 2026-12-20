@@ -76,9 +76,33 @@ Four honest background tenants + `victim-bank` + `attacker-spy` sharing a 256-bl
 > [!NOTE]
 > **Test 4A (Overcommit Continuous Batching — 32 reqs / 256 blocks):** `32/32` bit-exact greedy equivalence, `0` crashes, exact idle block conservation (`256` = `1` active + `58` virgin + `197` cached free; `sum_leases=208`). Peak in-flight active demand (`205/256`) exceeded `scratch_reserve` (`48`), legitimately triggering `delta_sync_4a=43` / `delta_emerg_4a=43` Branch 4 safety-valve borrows to preserve vLLM's non-empty `popleft` invariant without crashing.
 
+### Scaling Proof — NVIDIA L4 (24 GB, `Qwen2.5-7B-Instruct`, 2,048 blocks)
+
+Measured live on **`NVIDIA L4 (23034 MiB, FlashAttention 2)`** using the `cp310-abi3` wheel (`vllm==0.19.0`, `dtype="bfloat16"`, `num_gpu_blocks_override=2048`, `elastic_cap=1664`, `scratch_reserve=384`). Raw data: [`docs/benchmarks/repro_l4_7b/report.json`](docs/benchmarks/repro_l4_7b/report.json) • Colab repro: [`notebooks/caught_l4_bench.ipynb`](notebooks/caught_l4_bench.ipynb).
+
+<p align="center">
+  <img src="docs/assets/l4-7b-scaling.png" alt="Scaling from 4 GB RTX 3050 to 24 GB NVIDIA L4 (Qwen2.5-7B-Instruct)" width="100%">
+  <br>
+  <sub>Sizing <code>scratch_reserve=384</code> above peak in-flight demand (~205 blocks) eliminates Test 4A emergency borrows completely (<code>43 → 0</code>) while keeping post-lock leakage at <code>0.000</code> on a 7B bf16 model.</sub>
+</p>
+
+| Metric (`l4-7b`, 25 rounds, `epoch_ms=20000`) | Stock vLLM (`cache_salt`) | Caught-Oblivious |
+| :--- | ---: | ---: |
+| `R2_all` / `R2_post` (Blind TTFT) | `0.985` / `0.984` | **`0.029` / `0.000`** |
+| `GT_R2_post` (Ground-truth evicted blocks) | `0.991` | **`0.000`** |
+| `MI_mm` (Minimax MI, bits) | `2.170` | **`0.000`** |
+| `5-Cls%` (5-class secret accuracy; random = `20%`) | `100.0%` | **`12.0%`** |
+| `honest_hit%` (Background cache hit rate) | `2.91%` | **`17.13%` (5.9× stock)** |
+| `locked` (Sentinel locks) | `0` | **`1` (`track1_mirror_sweep`)** |
+| **Test 4A** `delta_sync_4a` / `delta_emerg_4a` | `0` / `0` | **`0` / `0`** |
+| **Test 4B** `delta_sync_4b` / `delta_emerg_4b` | `0` / `0` | **`0` / `0`** |
+| **Test 4A** `bit_exact` / `crashes` | — | `31/32`* / **`0`** |
+
+<sub>*Run 2 (`epoch_ms=20000`, `rounds=25`) had 1 seq (`seq=1`) diverge at decode token 1 under bf16 continuous batching; Run 1 (`epoch_ms=1000`, `rounds=30`) achieved `32/32` bit-exact and `0/0` borrows (with `honest_hit%=8.58%` due to dormant reclamation between ~20s rounds).</sub>
+
 ```bash
-caught-bench --suite cpu --config caught.yaml.example                                # deterministic CPU audit
-VLLM_PLUGINS=caught_kv caught-bench --suite live-gpu --config caught.yaml.example    # full live CUDA audit
+caught-bench --suite cpu --config caught.yaml.example                                                 # deterministic CPU audit
+VLLM_PLUGINS=caught_kv caught-bench --suite live-gpu --profile l4-7b --config caught.yaml.example     # 24 GB L4 7B audit
 ```
 
 ---

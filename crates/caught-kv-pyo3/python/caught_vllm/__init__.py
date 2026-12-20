@@ -16,7 +16,7 @@ from caught_vllm.metrics import CaughtMetrics
 try:
     __version__ = _pkg_version("caught-kv-pyo3")
 except PackageNotFoundError:
-    __version__ = "1.1.0rc2"
+    __version__ = "1.1.0"
 
 _FAIL_CLOSED_STATS: dict[str, Any] = {
     "fail_closed_fallbacks": 0,

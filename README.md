@@ -145,6 +145,7 @@ export VLLM_PLUGINS=caught_kv
 export CAUGHT_CONFIG="$PWD/caught.yaml"
 
 caught-check                               # verify wheel, .so shadowing, vLLM hooks & config
+caught-check --audit-surface https://staging.example.com --audit-header "Authorization: Bearer $TOKEN"
 vllm serve Qwen/Qwen2.5-1.5B-Instruct-AWQ  # zero-fork drop-in launch
 ```
 
@@ -192,6 +193,8 @@ telemetry:
 ```
 
 - **Capacity Sizing Formula:** Keep `total_blocks >= elastic_cap + peak_in_flight_active_blocks` (tuned via vLLM `--max-num-seqs` and `--max-num-batched-tokens`) to maintain zero emergency borrows under burst load.
+- **`epoch_ms` Tuning Rule:** Match `epoch_ms` to your model's median prefill/turn cadence (e.g., `~1000 ms` for fast `<1B` models, `10000–20000 ms` for heavier `7B–70B` prefill workloads) so active tenants do not trigger `dormant_after_epochs` between normal turns.
+- **Zero-Trust Gateway Layer:** Pair `Caught-Oblivious` with [`docs/gateway/`](docs/gateway/README.md) (server-side HMAC `cache_salt`, control-field stripping, blocking `/metrics` & `/load` on tenant ports).
 - **`emergency_cross_evictions` Subset Semantics:** `emergency_cross_evictions` is a strict subset of `sync_cross_tenant_evictions`. It increments only in Branch 4 when `virgin_q == 0` and the requesting tenant holds `req_cached == 0`.
 
 </details>

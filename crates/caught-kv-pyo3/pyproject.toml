@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "caught_kv_pyo3"
-version = "1.1.0-rc2"
+version = "1.1.0"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = []

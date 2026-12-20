@@ -5,6 +5,6 @@ from .caught_kv_pyo3 import NativeCaughtQueue
 try:
     __version__ = _pkg_version("caught-kv-pyo3")
 except PackageNotFoundError:
-    __version__ = "1.1.0rc2"
+    __version__ = "1.1.0"
 
 __all__ = ["NativeCaughtQueue", "__version__"]

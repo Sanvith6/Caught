@@ -16,6 +16,7 @@ from typing import Any
 from caught_vllm import __version__ as caught_vllm_version
 from caught_vllm.adapters import probe_vllm_adapter
 from caught_vllm.config import CaughtConfigError, load_config
+from caught_vllm.surface_audit import parse_headers, run_surface_audit
 
 
 def _find_shadowing_sos(active_so: Path | None) -> list[str]:
@@ -126,8 +127,32 @@ def run_check() -> tuple[dict[str, Any], int]:
     return report, 0 if report["ok"] else 1
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="caught-check", description="Caught-Oblivious health & surface auditor")
+    parser.add_argument("--audit-surface", default=None, help="Base URL for non-destructive multi-tenant surface audit")
+    parser.add_argument("--audit-timeout", type=float, default=5.0, help="HTTP timeout in seconds for --audit-surface")
+    parser.add_argument(
+        "--audit-header",
+        action="append",
+        default=[],
+        help="Repeatable 'Key: Value' header for staging gateway auth (values are never printed)",
+    )
+    args = parser.parse_args(argv)
     report, code = run_check()
+    if args.audit_surface:
+        try:
+            hdrs = parse_headers(args.audit_header)
+            audit = run_surface_audit(args.audit_surface, timeout=args.audit_timeout, headers=hdrs)
+            report["surface_audit"] = audit
+            report["surface_ok"] = audit["surface_ok"]
+            if not audit["surface_ok"]:
+                report["ok"] = False
+                code = 1
+        except Exception as exc:
+            report["surface_audit"] = {"surface_ok": False, "error": type(exc).__name__}
+            report["surface_ok"] = False
+            report["ok"] = False
+            code = 1
     print(json.dumps(report, indent=2))
     sys.exit(code)
 

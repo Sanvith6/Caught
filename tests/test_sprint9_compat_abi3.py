@@ -53,8 +53,8 @@ class TestSprint9CompatAbi3(unittest.TestCase):
         import caught_kv_pyo3
         import caught_vllm
 
-        self.assertEqual(caught_vllm.__version__, "1.1.0rc2")
-        self.assertEqual(caught_kv_pyo3.__version__, "1.1.0rc2")
+        self.assertEqual(caught_vllm.__version__, "1.1.0")
+        self.assertEqual(caught_kv_pyo3.__version__, "1.1.0")
         self.assertEqual(caught_vllm.__version__, caught_kv_pyo3.__version__)
 
     def test_b_abi3_wheel_and_loaded_so(self) -> None:
@@ -142,8 +142,8 @@ class TestSprint9CompatAbi3(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CAUGHT_CONFIG": str(REPO_ROOT / "caught.yaml.example")}, clear=False):
             report, code = run_check()
         self.assertEqual(code, 0, f"caught-check failed: {report['errors']}")
-        self.assertEqual(report["caught_vllm_version"], "1.1.0rc2")
-        self.assertEqual(report["caught_kv_pyo3_version"], "1.1.0rc2")
+        self.assertEqual(report["caught_vllm_version"], "1.1.0")
+        self.assertEqual(report["caught_kv_pyo3_version"], "1.1.0")
         self.assertTrue(report["abi3_wheel"])
         self.assertEqual(report["detected_vllm_adapter"], "v1_blockpool_legacy")
         self.assertEqual(report["shadowing_sos"], [])

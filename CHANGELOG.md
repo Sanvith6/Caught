@@ -1,5 +1,10 @@
 # Changelog
 
+## `v1.1.0` (2026-12-21)
+- **Sprint 9 (`abi3-py310` & vLLM 0.19–0.35 Adapter):** Unified single-source versioning via `importlib.metadata`, enabled PyO3 Stable ABI (`cp310-abi3` `manylinux_2_28` wheel workflow in `.github/workflows/release_wheels.yml`), added modular `caught_vllm/adapters.py` (`v1_blockpool_legacy`, `v1_blockpool_modern`, `unsupported_fail_closed`), and extended `caught-check` with `abi3_wheel` and `detected_vllm_adapter`.
+- **Sprint 10 (Live NVIDIA L4 7B Benchmark):** Added `--profile {rtx3050-4gb,l4-7b}` to `caught-bench`, `notebooks/caught_l4_bench.ipynb`, `docs/benchmarks/repro_l4_7b/`, and `docs/assets/l4-7b-scaling.png`. Verified on NVIDIA L4 (`Qwen/Qwen2.5-7B-Instruct` bf16, `2,048` blocks, `1664` elastic + `384` scratch): Stock (`R2_all=0.985`, `GT_R2_post=0.991`, `5-Cls%=100.0%`, `honest_hit%=2.91%`) vs. Caught-Oblivious (`R2_all=0.029`, `R2_post=0.000`, `GT_R2_post=0.000`, `MI_mm=0.000`, `5-Cls%=12.0%`, `honest_hit%=17.13%` / 5.9× stock, `locked=1`, `0/0` Test 4A + Test 4B emergency borrows).
+- **Sprint 11 (Surface Auditor & Zero-Trust Gateway):** Added stdlib-only `caught_vllm/surface_audit.py` (`caught-check --audit-surface`, secret-redacted `--audit-header`, CI-ready exit code `1` on `HIGH` failures), reference HMAC `cache_salt` proxy & Nginx hardening configs (`docs/gateway/`), and the operational `epoch_ms` sizing rule in `caught.yaml.example` / `README.md`.
+
 ## `v1.0.0` (2026-12-19)
 - Apache-2.0 `LICENSE`, `SECURITY.md`, `docs/THREAT_MODEL.md`, production `README.md`, and confidential reviewer bundle builder (`scripts/build_reviewer_bundle.py`).
 - Finalized package version `1.0.0` in `Cargo.toml` and `pyproject.toml`.

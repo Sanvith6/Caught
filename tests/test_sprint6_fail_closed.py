@@ -204,7 +204,8 @@ class TestSprint6ConfigAndFailClosed(unittest.TestCase):
                         caught_vllm.register()
                     blocks = [_MockBlock(i) for i in range(8)]
                     q = bp_mod.FreeKVCacheBlockQueue(blocks)
-                    self.assertIsInstance(q, _FakeCaughtQueue)
+                    # Sprint 9 capability probe catches missing _maybe_evict_cached_block upfront
+                    self.assertIsInstance(q, _StockFreeQueue)
                     mgr = kcm_mod.KVCacheManager(blocks)
                     req = types.SimpleNamespace(request_id="req-1", cache_salt="tenant-a")
                     res1 = mgr.allocate_slots(req, 16)

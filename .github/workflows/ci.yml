@@ -75,9 +75,11 @@ jobs:
         run: |
           cd crates/caught-kv-pyo3
           maturin build --release
+          ls -la target/wheels/
+          compgen -G "target/wheels/*-cp310-abi3-*.whl" > /dev/null
           pip install --force-reinstall --no-deps target/wheels/caught_kv_pyo3-*.whl
       - name: Run Red-Team, Fail-Closed & Observability suites
         run: |
-          python -m pytest -v tests/test_sprint5_5_redteam.py tests/test_sprint6_fail_closed.py tests/test_sprint7_observability.py
+          python -m pytest -v tests/test_sprint5_5_redteam.py tests/test_sprint6_fail_closed.py tests/test_sprint7_observability.py tests/test_sprint9_compat_abi3.py
       - name: Run CPU reproducible audit
         run: caught-bench --suite cpu --config caught.yaml.example

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from caught_vllm import __version__ as caught_vllm_version
+from caught_vllm.adapters import probe_vllm_adapter
 from caught_vllm.config import CaughtConfigError, load_config
 
 
@@ -49,6 +50,8 @@ def run_check() -> tuple[dict[str, Any], int]:
         "caught_kv_pyo3_version": None,
         "so_path": None,
         "so_mtime": None,
+        "abi3_wheel": False,
+        "detected_vllm_adapter": None,
         "shadowing_sos": [],
         "vllm": {"installed": False, "version": None, "hooks_compatible": False, "missing_hooks": []},
         "config": None,
@@ -68,6 +71,7 @@ def run_check() -> tuple[dict[str, Any], int]:
         active_so = Path(ext.__file__)
         report["so_path"] = str(active_so)
         report["so_mtime"] = time.ctime(active_so.stat().st_mtime)
+        report["abi3_wheel"] = "abi3" in active_so.name.lower()
     except Exception as exc:
         report["ok"] = False
         report["errors"].append(f"caught_kv_pyo3_import_failed: {exc}")
@@ -82,30 +86,15 @@ def run_check() -> tuple[dict[str, Any], int]:
         vllm_ver = importlib.metadata.version("vllm")
         report["vllm"]["installed"] = True
         report["vllm"]["version"] = vllm_ver
-        missing: list[str] = []
-        try:
-            import vllm.v1.core.block_pool as bp_mod
-            import vllm.v1.core.kv_cache_manager as kcm_mod
-
-            if not hasattr(bp_mod, "FreeKVCacheBlockQueue"):
-                missing.append("FreeKVCacheBlockQueue")
-            bp_cls = getattr(bp_mod, "BlockPool", None)
-            if bp_cls is None or not hasattr(bp_cls, "_maybe_evict_cached_block"):
-                missing.append("BlockPool._maybe_evict_cached_block")
-            kcm_cls = getattr(kcm_mod, "KVCacheManager", None)
-            if kcm_cls is None:
-                missing.append("KVCacheManager")
-            else:
-                for attr in ("get_computed_blocks", "allocate_slots"):
-                    if not hasattr(kcm_cls, attr):
-                        missing.append(f"KVCacheManager.{attr}")
-        except Exception as exc:
-            missing.append(f"vllm_v1_import_error:{exc}")
-        report["vllm"]["missing_hooks"] = missing
-        report["vllm"]["hooks_compatible"] = len(missing) == 0
-        if missing:
+        probe = probe_vllm_adapter(vllm_version=vllm_ver)
+        report["detected_vllm_adapter"] = probe.adapter
+        report["vllm"]["missing_hooks"] = list(probe.missing_hooks)
+        report["vllm"]["hooks_compatible"] = probe.hooks_compatible
+        if not probe.hooks_compatible:
             report["ok"] = False
-            report["errors"].append(f"vllm_hook_incompatible: {missing}")
+            report["errors"].append(
+                f"vllm_hook_incompatible: {probe.unsupported_reason or list(probe.missing_hooks)}"
+            )
     except importlib.metadata.PackageNotFoundError:
         report["vllm"]["installed"] = False
         report["vllm"]["hooks_compatible"] = False

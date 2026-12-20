@@ -1,0 +1,123 @@
+{
+  "timestamp_utc": "20261220_200357",
+  "suite": "live-gpu",
+  "profile": "l4-7b",
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "dtype": "bfloat16",
+  "gpu_name": "NVIDIA L4",
+  "gpu_vram_gb": 22.49,
+  "hardware_gpu": "NVIDIA L4, 23034 MiB",
+  "num_blocks": 2048,
+  "elastic_cap": 1664,
+  "scratch_reserve": 384,
+  "vllm_version": "0.19.0",
+  "caught_kv_pyo3_version": "1.1.0rc1",
+  "config_name": "caught.yaml.example",
+  "config": {
+    "epoch_ms": 20000,
+    "max_epsilon": 60.0,
+    "rounds": 25,
+    "probe_count": 28,
+    "probe_tokens": 1023,
+    "honest_tokens": 512,
+    "honest_templates": 4
+  },
+  "results": {
+    "telemetry_snapshot_name": "telemetry_snapshot.json",
+    "test_4a": {
+      "bit_exact": "31/32",
+      "bit_exact_passed": false,
+      "run1_bit_exact": "32/32",
+      "crashes": 0,
+      "total_blocks": 2048,
+      "sum_leases_post_4a": 1581,
+      "delta_sync_4a": 0,
+      "delta_emerg_4a": 0,
+      "fail_closed_fallbacks": 0,
+      "note": "Zero emergency borrows (scratch_reserve=384 absorbed peak active burst). Run 2 seq=1 diverged at token 1 under bf16 continuous batching; Run 1 achieved 32/32."
+    },
+    "test_4b": {
+      "stock_vllm": {
+        "r2_all": 0.9846469343217782,
+        "r2_post": 0.9837042803932345,
+        "gt_r2_all": 0.9919632606199772,
+        "gt_r2_post": 0.9914078206494911,
+        "mi_mm": 2.1698872102522313,
+        "cls5_pct": 100.0,
+        "honest_hit_pct": 2.911937377690802
+      },
+      "caught_oblivious": {
+        "r2_all": 0.02915528145112091,
+        "r2_post": 0.0,
+        "gt_r2_all": 0.04729823106688778,
+        "gt_r2_post": 0.0,
+        "mi_mm": 0.0,
+        "cls5_pct": 12.0,
+        "honest_hit_pct": 17.12720156555773,
+        "locked": 1,
+        "lock_reasons": {
+          "0x3670cf2cfc1e": "track1_mirror_sweep"
+        },
+        "dp_epochs_total": 25,
+        "delta_sync_4b": 0,
+        "delta_emerg_4b": 0,
+        "fail_closed_fallbacks": 0,
+        "telemetry_note": "EngineCore exited with timeout=0 before atexit flushed CAUGHT_TELEMETRY_OUT; live atomic telemetry_snapshot.json preserved exact lock, epoch, and fallback counts."
+      }
+    },
+    "telemetry_snapshot": {
+      "timestamp": 1797797037.6661139,
+      "mode": "oblivious",
+      "total_blocks": 2048,
+      "dp_epochs_total": 25,
+      "active_tenants": 17,
+      "locked_tenants": 1,
+      "sum_leases_blocks": 928,
+      "fail_closed_fallbacks": 0,
+      "sync_fallbacks": 0,
+      "emergency_fallbacks": 0,
+      "lock_reasons": {
+        "0x3670cf2cfc1e": "track1_mirror_sweep"
+      }
+    },
+    "run1_epoch_1000ms_reference": {
+      "rounds": 30,
+      "epoch_ms": 1000,
+      "bit_exact": "32/32",
+      "stock_vllm": {
+        "r2_all": 0.9823175113951876,
+        "r2_post": 0.9814896571340378,
+        "gt_r2_all": 0.990700711644909,
+        "gt_r2_post": 0.9902099657528105,
+        "mi_mm": 2.2083632750845066,
+        "cls5_pct": 100.0,
+        "honest_hit_pct": 4.853228962818004
+      },
+      "caught_oblivious": {
+        "r2_all": 0.04680220658466695,
+        "r2_post": 0.0,
+        "gt_r2_all": 0.04680220658466695,
+        "gt_r2_post": 0.0,
+        "mi_mm": 0.0,
+        "cls5_pct": 20.0,
+        "honest_hit_pct": 8.584474885844749
+      },
+      "snapshot": {
+        "timestamp": 1797796018.3495445,
+        "mode": "oblivious",
+        "total_blocks": 2048,
+        "dp_epochs_total": 120,
+        "active_tenants": 17,
+        "locked_tenants": 1,
+        "sum_leases_blocks": 864,
+        "fail_closed_fallbacks": 0,
+        "sync_fallbacks": 0,
+        "emergency_fallbacks": 0,
+        "lock_reasons": {
+          "0x1c3ecf2f8b78": "track1_mirror_sweep"
+        }
+      },
+      "note": "epoch_ms=1000 fired ~20 epochs/round on 7B bf16 eager, triggering dormant_after_epochs=2 between honest turns and exhausting the 60.0 epsilon budget (120 epochs)."
+    }
+  }
+}

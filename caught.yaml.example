@@ -7,6 +7,8 @@ dp:
   epsilon: 0.50            # Privacy budget per exogenous epoch (> 0)
   delta: 0.00001           # DP failure probability (< 1.0)
   epoch_ms: 550.0          # Exogenous epoch interval in milliseconds (> 0)
+  # Tuning rule: match epoch_ms to median prefill/turn cadence (~1000 ms for <1B models,
+  # 10000-20000 ms for 7B-70B prefill workloads) so active tenants do not hit dormant_after_epochs.
   min_lease_blocks: 48     # Minimum per-tenant floor blocks (>= 1)
   # Capacity sizing guideline: keep total_blocks >= elastic_cap + peak_in_flight_active_blocks
   # (tune via vLLM --max-num-seqs / --max-num-batched-tokens) for zero emergency borrows under burst load.

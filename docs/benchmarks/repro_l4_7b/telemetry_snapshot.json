@@ -1,0 +1,15 @@
+{
+  "timestamp": 1797797037.6661139,
+  "mode": "oblivious",
+  "total_blocks": 2048,
+  "dp_epochs_total": 25,
+  "active_tenants": 17,
+  "locked_tenants": 1,
+  "sum_leases_blocks": 928,
+  "fail_closed_fallbacks": 0,
+  "sync_fallbacks": 0,
+  "emergency_fallbacks": 0,
+  "lock_reasons": {
+    "0x3670cf2cfc1e": "track1_mirror_sweep"
+  }
+}

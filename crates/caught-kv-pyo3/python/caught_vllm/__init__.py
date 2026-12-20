@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import atexit
+from importlib.metadata import PackageNotFoundError, version as _pkg_version
 import json
 import os
 from pathlib import Path
 from typing import Any
 
+from caught_vllm.adapters import ADAPTER_UNSUPPORTED, apply_queue_patch, probe_vllm_adapter
 from caught_vllm.config import CaughtConfig, CaughtConfigError, load_config
 from caught_vllm.metrics import CaughtMetrics
 
-__version__ = "0.9.0-rc1"
+try:
+    __version__ = _pkg_version("caught-kv-pyo3")
+except PackageNotFoundError:
+    __version__ = "1.1.0"
 
 _FAIL_CLOSED_STATS: dict[str, Any] = {
     "fail_closed_fallbacks": 0,
@@ -85,9 +90,16 @@ def register() -> None:
 
     try:
         import vllm.v1.core.block_pool as bp_mod
+        import vllm.v1.core.kv_cache_manager as kcm_mod
         import vllm.v1.core.kv_cache_utils as kcu
     except ImportError as exc:
         _trip_fail_closed(f"vllm_import_error:{type(exc).__name__}")
+        return
+
+    probe = probe_vllm_adapter(bp_mod=bp_mod, kcm_mod=kcm_mod, kcu_mod=kcu)
+    if not use_arc and (not probe.hooks_compatible or probe.adapter == ADAPTER_UNSUPPORTED):
+        reason = probe.unsupported_reason or "unsupported_vllm_adapter"
+        _trip_fail_closed(f"adapter_unsupported:{reason}")
         return
 
     if use_arc:
@@ -219,8 +231,7 @@ def register() -> None:
                 return orig_queue(blocks)
             raise
 
-    bp_mod.FreeKVCacheBlockQueue = _make_q
-    kcu.FreeKVCacheBlockQueue = _make_q
+    apply_queue_patch(bp_mod, kcu, _make_q, probe)
 
     # Fail-closed request/miss boundary hook on KVCacheManager.get_computed_blocks + allocate_slots
     try:

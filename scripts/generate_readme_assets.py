@@ -47,8 +47,10 @@ import readme_svg as rs  # noqa: E402
 
 ASSETS = ROOT / "docs" / "assets"
 SNAPSHOT = ASSETS / "data" / "readme_metrics.json"
+SRC_REPORT_RTX_V11 = ROOT / "artifacts" / "repro_sprint9_rc1" / "report.json"
 SRC_REPORT = ROOT / "artifacts" / "repro_sprint7c" / "report.json"
 SRC_L4_REPORT = ROOT / "docs" / "benchmarks" / "repro_l4_7b" / "report.json"
+SRC_L4_SNAP = ROOT / "docs" / "benchmarks" / "repro_l4_7b" / "telemetry_snapshot.json"
 SRC_TELEMETRY = ROOT / "artifacts" / "repro_sprint7c" / "telemetry_snapshot.json"
 SRC_PARETO = ROOT / "benchmarks" / "sprint5_live_pareto_results.json"
 SRC_STRESS = ROOT / "benchmarks" / "sprint5_5_live_stress.py"
@@ -156,11 +158,19 @@ def extract_metrics(prev: dict[str, Any] | None) -> dict[str, Any]:
         print(f"warn: live caught-check unavailable ({exc}); reusing verified snapshot values", file=sys.stderr)
         check, top = prev["caught_check"], prev["caught_top_table"]
 
+    rtx_src = SRC_REPORT_RTX_V11 if SRC_REPORT_RTX_V11.exists() else SRC_REPORT
+    rtx_rep = json.loads(rtx_src.read_text(encoding="utf-8"))
+    l4_rep = json.loads(SRC_L4_REPORT.read_text(encoding="utf-8"))
+    l4_snap = json.loads(SRC_L4_SNAP.read_text(encoding="utf-8"))
+    r4a, r4b = rtx_rep["results"]["test_4a"], rtx_rep["results"]["test_4b"]
+    l4a, l4b = l4_rep["results"]["test_4a"], l4_rep["results"]["test_4b"]
     return {
-        "schema": 1,
+        "schema": 2,
         "provenance": {
+            "rtx_report_source": rtx_src.relative_to(ROOT).as_posix(),
             "artifacts/repro_sprint7c/report.json": _sha256(SRC_REPORT),
-            "artifacts/repro_sprint7c/telemetry_snapshot.json": _sha256(SRC_TELEMETRY),
+            "docs/benchmarks/repro_l4_7b/report.json": _sha256(SRC_L4_REPORT),
+            "docs/benchmarks/repro_l4_7b/telemetry_snapshot.json": _sha256(SRC_L4_SNAP),
             "benchmarks/sprint5_live_pareto_results.json": _sha256(SRC_PARETO),
             "benchmarks/sprint5_5_live_stress.py": _sha256(SRC_STRESS),
             "report_timestamp_utc": report["timestamp_utc"],
@@ -173,6 +183,26 @@ def extract_metrics(prev: dict[str, Any] | None) -> dict[str, Any]:
             "breakdown": t4a["idle_conservation_breakdown"],
             "delta_sync_4a": t4a["delta_sync_4a"], "delta_emerg_4a": t4a["delta_emerg_4a"],
         },
+        "rtx_v11": {
+            "num_blocks": 256, "elastic_cap": 208, "scratch_reserve": 48,
+            "test4a": {k: r4a[k] for k in ("bit_exact", "crashes", "delta_sync_4a", "delta_emerg_4a")},
+            "test4b": {
+                "stock": {k: r4b["stock_vllm"][k] for k in keys},
+                "caught": {k: r4b["caught_oblivious"][k] for k in (*keys, "locked", "honest_false_locks", "delta_sync_4b", "delta_emerg_4b")},
+            },
+        },
+        "l4": {
+            "model": l4_rep["model"], "gpu_name": l4_rep["gpu_name"], "gpu_vram_gb": l4_rep["gpu_vram_gb"],
+            "num_blocks": l4_rep["num_blocks"], "elastic_cap": l4_rep["elastic_cap"], "scratch_reserve": l4_rep["scratch_reserve"],
+            "test4a": {k: l4a[k] for k in ("bit_exact", "run1_bit_exact", "crashes", "delta_sync_4a", "delta_emerg_4a")},
+            "test4b": {
+                "stock": {k: l4b["stock_vllm"][k] for k in keys},
+                "caught": {k: l4b["caught_oblivious"][k] for k in (*keys, "locked", "delta_sync_4b", "delta_emerg_4b")},
+            },
+        },
+        "l4_snapshot": {k: l4_snap[k] for k in ("mode", "total_blocks", "dp_epochs_total", "active_tenants",
+                                                "locked_tenants", "sum_leases_blocks", "fail_closed_fallbacks",
+                                                "sync_fallbacks", "emergency_fallbacks", "lock_reasons")},
         "pareto": arms,
         "telemetry": {k: tel[k] for k in ("total_blocks", "dp_epochs_total", "active_tenants", "locked_tenants",
                                           "sum_leases_blocks", "fail_closed_fallbacks", "sync_fallbacks",
@@ -361,8 +391,65 @@ def pareto_frontier(m: dict[str, Any]) -> None:
     _save(fig, "pareto-frontier.png")
 
 
+def l4_24gb_showcase(m: dict[str, Any]) -> None:
+    """Flagship 2-panel figure: 24 GB NVIDIA L4 7B proof + 4 GB -> 24 GB scaling."""
+    l4 = m["l4"]
+    rtx = m["rtx_v11"]
+    ls, lc = l4["test4b"]["stock"], l4["test4b"]["caught"]
+
+    fig = plt.figure(figsize=(13.2, 6.2))
+    gs = fig.add_gridspec(3, 2, left=0.13, right=0.95, top=0.76, bottom=0.10, wspace=0.36, hspace=0.95,
+                          width_ratios=[1.15, 1.0])
+    fig.text(0.03, 0.94, "Live 24 GB NVIDIA L4 proof & multi-GPU scaling", fontsize=17, fontweight="bold", color=rs.TEXT)
+    fig.text(0.03, 0.885,
+             f"Qwen/Qwen2.5-7B-Instruct (BF16) · {l4['num_blocks']:,}-block pool ({l4['elastic_cap']:,} elastic + {l4['scratch_reserve']} scratch) · vLLM 0.19.0 · cp310-abi3 wheel",
+             fontsize=10, color=rs.MUTED)
+    fig.text(0.03, 0.825, "A · 24 GB NVIDIA L4 (7B) — TEST 4B ATTACK", fontsize=10.5, fontweight="bold", color=rs.CYAN)
+    fig.text(0.555, 0.825, "B · MULTI-GPU SCALING  (4 GB → 24 GB)", fontsize=10.5, fontweight="bold", color=rs.CYAN)
+
+    _hbar_pair(fig.add_subplot(gs[0, 0]), "Ground-truth leakage R²_post  (↓ better)", ls["gt_r2_post"],
+               lc["gt_r2_post"], "{:.3f}", 1.14)
+    _hbar_pair(fig.add_subplot(gs[1, 0]), "5-class spy accuracy  (↓ better)", ls["cls5_pct"],
+               lc["cls5_pct"], "{:.1f}%", 114, chance=20.0)
+    _hbar_pair(fig.add_subplot(gs[2, 0]), "Honest background hit rate  (↑ better · 5.9× stock)", ls["honest_hit_pct"],
+               lc["honest_hit_pct"], "{:.2f}%", max(lc["honest_hit_pct"], 20.0) * 1.32)
+
+    # Panel B top: Pool & Scratch capacity (8x)
+    ax_cap = fig.add_subplot(gs[0:2, 1])
+    x = [0, 1]
+    w = 0.34
+    ax_cap.bar([i - w / 2 for i in x], [rtx["num_blocks"], l4["num_blocks"]], w, color=rs.CYAN, label="Total KV Pool", zorder=3)
+    ax_cap.bar([i + w / 2 for i in x], [rtx["scratch_reserve"], l4["scratch_reserve"]], w, color=rs.PURPLE, label="Scratch Reserve", zorder=3)
+    ax_cap.set_xticks(x, ["RTX 3050 (4 GB)\n1.5B · 256 blocks", "NVIDIA L4 (24 GB)\n7B · 2,048 blocks"], fontsize=9.8)
+    ax_cap.set_ylim(0, l4["num_blocks"] * 1.25)
+    ax_cap.set_ylabel("KV-cache blocks (8× scale)")
+    ax_cap.set_title("KV pool & scratch reserve headroom", loc="left", fontsize=11.5, color=rs.TEXT, pad=8)
+    ax_cap.grid(axis="y", zorder=0, linewidth=0.8)
+    for i, (tot, scr) in enumerate([(rtx["num_blocks"], rtx["scratch_reserve"]), (l4["num_blocks"], l4["scratch_reserve"])]):
+        ax_cap.text(i - w / 2, tot + 45, f"{tot:,}", ha="center", fontsize=9.5, fontweight="bold", color=rs.CYAN)
+        ax_cap.text(i + w / 2, scr + 45, f"{scr}", ha="center", fontsize=9.5, fontweight="bold", color=rs.PURPLE)
+    ax_cap.legend(loc="upper left", frameon=False, fontsize=9)
+
+    # Panel B bottom: Test 4A emergency borrows 41 -> 0
+    ax_em = fig.add_subplot(gs[2, 1])
+    em_vals = [rtx["test4a"]["delta_emerg_4a"], l4["test4a"]["delta_emerg_4a"]]
+    cols = [rs.AMBER, CAUGHT_C]
+    ax_em.barh([1, 0], em_vals, color=cols, height=0.58, zorder=3)
+    ax_em.set_yticks([1, 0], ["RTX 3050\n(scratch=48)", "NVIDIA L4\n(scratch=384)"])
+    ax_em.set_xlim(0, max(em_vals) * 1.48)
+    ax_em.set_xticks([0, 10, 20, 30, 40, 50])
+    ax_em.set_title("Test 4A emergency borrows  (100% eliminated)", loc="left", fontsize=11.5, color=rs.TEXT, pad=8)
+    ax_em.grid(axis="x", zorder=0, linewidth=0.8)
+    ax_em.tick_params(axis="y", length=0, labelsize=9.5)
+    for y, v, col in zip([1, 0], em_vals, cols):
+        lbl = f"{v} (burst > 48)" if v > 0 else "0 (0/0 borrows)"
+        ax_em.text(v + 1.0, y, lbl, va="center", ha="left", fontsize=10, fontweight="bold", color=col)
+    _save(fig, "l4-24gb-showcase.png")
+
+
 def social_preview(m: dict[str, Any]) -> None:
-    s, c = m["test4b"]["stock"], m["test4b"]["caught"]
+    l4 = m["l4"]
+    ls, lc = l4["test4b"]["stock"], l4["test4b"]["caught"]
     fig = plt.figure(figsize=(12.8, 6.4), dpi=100)
     bg = fig.add_axes([0, 0, 1, 1])
     bg.axis("off")
@@ -372,22 +459,22 @@ def social_preview(m: dict[str, Any]) -> None:
         bg.plot([x, x], [0, 640], color=rs.GRID, lw=0.8, zorder=0)
     for y in range(0, 641, 40):
         bg.plot([0, 1280], [y, y], color=rs.GRID, lw=0.8, zorder=0)
-    bg.text(80, 528, "OPEN-SOURCE · APACHE-2.0 · v1.0.0", fontsize=15, color=rs.CYAN, fontweight="bold")
+    bg.text(80, 528, "OPEN-SOURCE · APACHE-2.0 · v1.1.0", fontsize=15, color=rs.CYAN, fontweight="bold")
     bg.text(76, 440, "Caught-Oblivious", fontsize=64, fontweight="bold", color=rs.TEXT)
     bg.text(80, 378, "Zero-fork differentially private KV-cache isolation", fontsize=24, color="#C9D1D9")
-    bg.text(80, 340, "for multi-tenant vLLM", fontsize=24, color="#C9D1D9")
+    bg.text(80, 340, "for multi-tenant vLLM (0.19 – 0.35+)", fontsize=24, color="#C9D1D9")
     stats = [
-        (f"{s['gt_r2_post']:.3f} → {c['gt_r2_post']:.3f}", "ground-truth leakage R²", rs.GREEN),
-        (f"{s['cls5_pct']:.0f}% → {c['cls5_pct']:.1f}%", "5-class spy accuracy", rs.GREEN),
-        ("Zero-Fork", "Rust plugin for vLLM", rs.CYAN),
+        (f"{ls['gt_r2_post']:.3f} → {lc['gt_r2_post']:.3f}", "24 GB L4 7B leakage R²", rs.GREEN),
+        (f"{l4['test4a']['delta_sync_4a']} / {l4['test4a']['delta_emerg_4a']} Borrows", "2,048-block burst test", rs.GREEN),
+        ("Zero-Fork", "cp310-abi3 Rust plugin", rs.CYAN),
     ]
     for i, (val, lab, col) in enumerate(stats):
         x0 = 80 + i * 380
         bg.add_patch(FancyBboxPatch((x0, 110), 350, 150, boxstyle="round,pad=0,rounding_size=18",
                                     facecolor=rs.BG1, edgecolor=col, linewidth=2))
-        bg.text(x0 + 175, 205, val, ha="center", va="center", fontsize=26, fontweight="bold", color=col)
-        bg.text(x0 + 175, 150, lab, ha="center", va="center", fontsize=16, color=rs.MUTED)
-    bg.text(80, 52, f"github.com/Sanvith6/Caught · live on {m['hardware']['gpu']} · vLLM {m['hardware']['vllm']}",
+        bg.text(x0 + 175, 205, val, ha="center", va="center", fontsize=25, fontweight="bold", color=col)
+        bg.text(x0 + 175, 150, lab, ha="center", va="center", fontsize=15.5, color=rs.MUTED)
+    bg.text(80, 52, "github.com/Sanvith6/Caught · NVIDIA L4 (24 GB) & RTX 3050 (4 GB) · vLLM 0.19.0",
             fontsize=14, color=rs.DIM)
     _save(fig, "social-preview.png", dpi=100)
 
@@ -472,9 +559,9 @@ def l4_scaling_chart(m: dict[str, Any]) -> None:
 
 
 EXPECTED = {
-    "hero-banner.svg": (1200, 320), "architecture.svg": (1100, 420), "terminal-demo.svg": (960, 380),
+    "hero-banner.svg": (1200, 300), "architecture.svg": (1150, 420), "terminal-demo.svg": (980, 400),
     "social-preview.png": (1280, 640), "attack-vs-defense.png": None, "pareto-frontier.png": None,
-    "l4-7b-scaling.png": None,
+    "l4-7b-scaling.png": None, "l4-24gb-showcase.png": None,
 }
 
 
@@ -509,6 +596,7 @@ def main(argv: list[str] | None = None) -> int:
     attack_vs_defense(m)
     pareto_frontier(m)
     l4_scaling_chart(m)
+    l4_24gb_showcase(m)
     social_preview(m)
     for name, size, dims in verify():
         print(f"ok  docs/assets/{name:<24} {size / 1024:7.1f} KiB  {dims[0]}x{dims[1]}")

@@ -1,3 +1,7 @@
+[workspace]
+members = [".", "crates/caught-eviction-trait", "crates/caught-kv-pyo3"]
+resolver = "2"
+
 [package]
 name = "caught-verifier"
 version = "0.1.0"

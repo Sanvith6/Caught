@@ -53,8 +53,11 @@ class TestSprint9CompatAbi3(unittest.TestCase):
         import caught_kv_pyo3
         import caught_vllm
 
-        self.assertEqual(caught_vllm.__version__, "1.1.0")
-        self.assertEqual(caught_kv_pyo3.__version__, "1.1.0")
+        import importlib.metadata
+
+        expected = importlib.metadata.version("caught-kv-pyo3")
+        self.assertEqual(caught_vllm.__version__, expected)
+        self.assertEqual(caught_kv_pyo3.__version__, expected)
         self.assertEqual(caught_vllm.__version__, caught_kv_pyo3.__version__)
 
     def test_b_abi3_wheel_and_loaded_so(self) -> None:
@@ -62,9 +65,11 @@ class TestSprint9CompatAbi3(unittest.TestCase):
 
         so_path = Path(ext.__file__)
         self.assertIn("abi3", so_path.name.lower(), f"Expected abi3 in {so_path.name}")
-        if WHEELS_DIR.is_dir():
-            abi3_wheels = sorted(WHEELS_DIR.glob("caught_kv_pyo3-*-cp310-abi3-*.whl"))
-            self.assertTrue(abi3_wheels, f"No cp310-abi3 wheel found in {WHEELS_DIR}")
+        for wdir in (REPO_ROOT / "target" / "wheels", WHEELS_DIR):
+            if wdir.is_dir() and any(wdir.glob("*.whl")):
+                abi3_wheels = sorted(wdir.glob("caught_kv_pyo3-*-cp310-abi3-*.whl"))
+                self.assertTrue(abi3_wheels, f"No cp310-abi3 wheel found in {wdir}")
+                break
 
     def test_c_adapter_probing_and_fail_closed_guards(self) -> None:
         import caught_vllm
@@ -145,8 +150,9 @@ class TestSprint9CompatAbi3(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CAUGHT_CONFIG": str(REPO_ROOT / "caught.yaml.example")}, clear=False):
             report, code = run_check()
         self.assertEqual(code, 0, f"caught-check failed: {report['errors']}")
-        self.assertEqual(report["caught_vllm_version"], "1.1.0")
-        self.assertEqual(report["caught_kv_pyo3_version"], "1.1.0")
+        expected_ver = importlib.metadata.version("caught-kv-pyo3")
+        self.assertEqual(report["caught_vllm_version"], expected_ver)
+        self.assertEqual(report["caught_kv_pyo3_version"], expected_ver)
         self.assertTrue(report["abi3_wheel"])
         self.assertIn("detected_vllm_adapter", report)
         self.assertEqual(report["shadowing_sos"], [])

@@ -232,9 +232,22 @@ def load_metrics(offline: bool) -> dict[str, Any]:
 # --------------------------------------------------------------- chart styling
 
 
+def _top_accent(fig: Any) -> None:
+    """Thin brand accent bar across the top edge matching the SVG system."""
+    import numpy as np
+
+    ax_top = fig.add_axes([0, 0.992, 1, 0.008])
+    grad = np.linspace(0, 1, 256).reshape(1, -1)
+    from matplotlib.colors import LinearSegmentedColormap
+
+    cmap = LinearSegmentedColormap.from_list("caught", [rs.CYAN, rs.GREEN, rs.PURPLE])
+    ax_top.imshow(grad, aspect="auto", cmap=cmap)
+    ax_top.axis("off")
+
+
 def _style() -> None:
     plt.rcParams.update({
-        "figure.facecolor": rs.BG0, "axes.facecolor": rs.BG1, "savefig.facecolor": rs.BG0,
+        "figure.facecolor": "#0B0F15", "axes.facecolor": "#121821", "savefig.facecolor": "#0B0F15",
         "axes.edgecolor": rs.BORDER, "axes.labelcolor": rs.MUTED, "text.color": rs.TEXT,
         "xtick.color": rs.MUTED, "ytick.color": rs.MUTED, "grid.color": rs.GRID,
         "font.family": "DejaVu Sans", "font.size": 10.5, "axes.titleweight": "bold",
@@ -388,6 +401,7 @@ def pareto_frontier(m: dict[str, Any]) -> None:
                         arrowprops=dict(arrowstyle="-|>", color=colors[arm], lw=1.3) if is_c else None, zorder=6)
     a1.set_title("Leakage vs. cache reuse", loc="left", fontsize=12, color=rs.TEXT)
     a2.set_title("Leakage vs. latency", loc="left", fontsize=12, color=rs.TEXT)
+    _top_accent(fig)
     _save(fig, "pareto-frontier.png")
 
 
@@ -444,6 +458,7 @@ def l4_24gb_showcase(m: dict[str, Any]) -> None:
     for y, v, col in zip([1, 0], em_vals, cols):
         lbl = f"{v} (burst > 48)" if v > 0 else "0 (0/0 borrows)"
         ax_em.text(v + 1.0, y, lbl, va="center", ha="left", fontsize=10, fontweight="bold", color=col)
+    _top_accent(fig)
     _save(fig, "l4-24gb-showcase.png")
 
 
@@ -459,23 +474,26 @@ def social_preview(m: dict[str, Any]) -> None:
         bg.plot([x, x], [0, 640], color=rs.GRID, lw=0.8, zorder=0)
     for y in range(0, 641, 40):
         bg.plot([0, 1280], [y, y], color=rs.GRID, lw=0.8, zorder=0)
-    bg.text(80, 528, "OPEN-SOURCE · APACHE-2.0 · v1.1.0", fontsize=15, color=rs.CYAN, fontweight="bold")
-    bg.text(76, 440, "Caught-Oblivious", fontsize=64, fontweight="bold", color=rs.TEXT)
-    bg.text(80, 378, "Zero-fork differentially private KV-cache isolation", fontsize=24, color="#C9D1D9")
-    bg.text(80, 340, "for multi-tenant vLLM (0.19 – 0.35+)", fontsize=24, color="#C9D1D9")
+    bg.text(80, 526, "OPEN-SOURCE · APACHE-2.0 · v1.1.0", fontsize=15, color=rs.CYAN, fontweight="bold")
+    bg.text(76, 438, "Caught-Oblivious", fontsize=64, fontweight="bold", color=rs.TEXT)
+    bg.text(80, 376, "Zero-fork differentially private KV-cache isolation", fontsize=24, color="#D0D7DE")
+    bg.text(80, 338, "for multi-tenant vLLM (0.19 – 0.35+)", fontsize=24, color="#8B949E")
     stats = [
         (f"{ls['gt_r2_post']:.3f} → {lc['gt_r2_post']:.3f}", "24 GB L4 7B leakage R²", rs.GREEN),
-        (f"{l4['test4a']['delta_sync_4a']} / {l4['test4a']['delta_emerg_4a']} Borrows", "2,048-block burst test", rs.GREEN),
-        ("Zero-Fork", "cp310-abi3 Rust plugin", rs.CYAN),
+        (f"{l4['test4a']['delta_sync_4a']} / {l4['test4a']['delta_emerg_4a']} Borrows", "2,048-block burst test", rs.CYAN),
+        ("Zero-Fork", "cp310-abi3 Rust plugin", rs.PURPLE),
     ]
     for i, (val, lab, col) in enumerate(stats):
         x0 = 80 + i * 380
-        bg.add_patch(FancyBboxPatch((x0, 110), 350, 150, boxstyle="round,pad=0,rounding_size=18",
-                                    facecolor=rs.BG1, edgecolor=col, linewidth=2))
-        bg.text(x0 + 175, 205, val, ha="center", va="center", fontsize=25, fontweight="bold", color=col)
-        bg.text(x0 + 175, 150, lab, ha="center", va="center", fontsize=15.5, color=rs.MUTED)
-    bg.text(80, 52, "github.com/Sanvith6/Caught · NVIDIA L4 (24 GB) & RTX 3050 (4 GB) · vLLM 0.19.0",
+        bg.add_patch(FancyBboxPatch((x0, 108), 350, 152, boxstyle="round,pad=0,rounding_size=18",
+                                    facecolor="#151B24", edgecolor=col, linewidth=1.8))
+        bg.add_patch(FancyBboxPatch((x0 + 18, 128), 5, 112, boxstyle="round,pad=0,rounding_size=2",
+                                    facecolor=col, edgecolor="none"))
+        bg.text(x0 + 185, 202, val, ha="center", va="center", fontsize=25, fontweight="bold", color=col)
+        bg.text(x0 + 185, 148, lab, ha="center", va="center", fontsize=15.5, color=rs.MUTED)
+    bg.text(80, 50, "github.com/Sanvith6/Caught  ·  NVIDIA L4 (24 GB) & RTX 3050 (4 GB)  ·  vLLM 0.19.0",
             fontsize=14, color=rs.DIM)
+    _top_accent(fig)
     _save(fig, "social-preview.png", dpi=100)
 
 
@@ -559,7 +577,7 @@ def l4_scaling_chart(m: dict[str, Any]) -> None:
 
 
 EXPECTED = {
-    "hero-banner.svg": (1200, 300), "architecture.svg": (1150, 420), "terminal-demo.svg": (980, 400),
+    "hero-banner.svg": (1200, 300), "architecture.svg": (1150, 424), "terminal-demo.svg": (980, 412),
     "social-preview.png": (1280, 640), "attack-vs-defense.png": None, "pareto-frontier.png": None,
     "l4-7b-scaling.png": None, "l4-24gb-showcase.png": None,
 }

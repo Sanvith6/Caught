@@ -137,6 +137,9 @@ class TestSprint9CompatAbi3(unittest.TestCase):
         caught_vllm.reset_fail_closed_stats()
 
     def test_d_caught_check_reports_abi3_and_adapter(self) -> None:
+        import importlib.metadata
+
+        from caught_vllm.adapters import ADAPTER_LEGACY, ADAPTER_MODERN, parse_version_tuple
         from caught_vllm.cli import run_check
 
         with mock.patch.dict(os.environ, {"CAUGHT_CONFIG": str(REPO_ROOT / "caught.yaml.example")}, clear=False):
@@ -145,8 +148,33 @@ class TestSprint9CompatAbi3(unittest.TestCase):
         self.assertEqual(report["caught_vllm_version"], "1.1.0")
         self.assertEqual(report["caught_kv_pyo3_version"], "1.1.0")
         self.assertTrue(report["abi3_wheel"])
-        self.assertEqual(report["detected_vllm_adapter"], "v1_blockpool_legacy")
+        self.assertIn("detected_vllm_adapter", report)
         self.assertEqual(report["shadowing_sos"], [])
+
+        if report["vllm"]["installed"]:
+            ver_t = parse_version_tuple(report["vllm"]["version"])
+            expected = ADAPTER_MODERN if (ver_t is not None and ver_t >= (0, 35, 0)) else ADAPTER_LEGACY
+            self.assertEqual(report["detected_vllm_adapter"], expected)
+        else:
+            self.assertIsNone(report["detected_vllm_adapter"])
+
+        # Explicitly verify CPU-only path (vllm absent) even on GPU dev machines.
+        real_version = importlib.metadata.version
+
+        def _fake_version(pkg: str) -> str:
+            if pkg == "vllm":
+                raise importlib.metadata.PackageNotFoundError("vllm")
+            return real_version(pkg)
+
+        with (
+            mock.patch.dict(os.environ, {"CAUGHT_CONFIG": str(REPO_ROOT / "caught.yaml.example")}, clear=False),
+            mock.patch("importlib.metadata.version", side_effect=_fake_version),
+        ):
+            cpu_report, cpu_code = run_check()
+        self.assertEqual(cpu_code, 0, f"CPU-only caught-check failed: {cpu_report['errors']}")
+        self.assertTrue(cpu_report["abi3_wheel"])
+        self.assertFalse(cpu_report["vllm"]["installed"])
+        self.assertIsNone(cpu_report["detected_vllm_adapter"])
 
 
 if __name__ == "__main__":

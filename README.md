@@ -49,6 +49,18 @@
   <sub><b>24 GB NVIDIA L4 (`Qwen/Qwen2.5-7B-Instruct` BF16, 2,048 blocks):</b> Post-lock leakage drops <code>0.991 → 0.000</code>, 5-class spy accuracy drops <code>100.0% → 12.0%</code> (20% = random chance), honest cache hits jump <code>5.9×</code>, and sizing <code>scratch_reserve=384</code> eliminates Test 4A emergency borrows completely (<code>41 → 0</code>).</sub>
 </p>
 
+<p align="center">
+  <img src="docs/assets/l4-7b-scaling.png" alt="Scaling from 4 GB RTX 3050 to 24 GB NVIDIA L4 (Qwen2.5-7B-Instruct)" width="100%">
+  <br>
+  <sub><b>4 GB → 24 GB Scaling:</b> Consistent zero post-lock leakage (<code>0.000</code>) across 8× pool scale, with Test 4A burst borrows eliminated once <code>scratch_reserve</code> exceeds peak in-flight active blocks.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/attack-vs-defense.png" alt="Live Prime+Probe attack vs. defense on RTX 3050" width="100%">
+  <br>
+  <sub><b>Live RTX 3050 Test 4B Attack vs. Defense:</b> Blind-TTFT <code>R²</code> drops <code>0.995 → 0.057</code>, ground-truth <code>R²</code> drops <code>1.000 → 0.000</code>, and honest tenants retain <code>27.40%</code> prefix-cache hit rate (<code>0.00%</code> under stock vLLM).</sub>
+</p>
+
 ### Side-by-Side Hardware Results (`vllm==0.19.0`, `cp310-abi3` wheel)
 
 | Metric | **NVIDIA L4 — 24 GB VRAM**<br><sub>`Qwen2.5-7B-Instruct` BF16 · `2,048` blocks (`1,664` + `384`)</sub> | **NVIDIA RTX 3050 — 4 GB VRAM**<br><sub>`Qwen2.5-1.5B-Instruct-AWQ` · `256` blocks (`208` + `48`)</sub> |
@@ -126,20 +138,12 @@ pip install --force-reinstall --no-deps crates/caught-kv-pyo3/target/wheels/caug
 | `caught-top --source PATH\|URL --once` | Zero-PII terminal audit viewer reading JSON snapshots or Prometheus `/metrics` |
 | `caught-bench --suite cpu\|live-gpu` | Reproducible audit runner (`--profile rtx3050-4gb` or `--profile l4-7b`) |
 
-<p align="center">
-  <img src="docs/assets/terminal-demo.svg" alt="caught-check --audit-surface and caught-top --once showcase" width="100%">
-</p>
-
 > [!TIP]
 > **Gateway HMAC `cache_salt` isolates *reads*; `Caught-Oblivious` isolates *evictions*.** See [`docs/gateway/`](docs/gateway/README.md) for drop-in [`fastapi_salt_proxy.py`](docs/gateway/fastapi_salt_proxy.py) and [`nginx_hardening.conf`](docs/gateway/nginx_hardening.conf) reference configs.
 
 ---
 
 ## Architecture
-
-<p align="center">
-  <img src="docs/assets/architecture.svg" alt="Caught-Oblivious v1.1.0 end-to-end architecture" width="100%">
-</p>
 
 - **KV-Cgroups Lease Plane (`lease.rs`):** Separates free blocks into per-tenant virtual buckets bounded by `sum(leases) <= elastic_capacity`, plus an anonymous ephemeral `scratch_reserve` for active burst traffic.
 - **Exogenous-Clock DP Rebalancer (`dp_epoch.rs`):** Reallocates slack capacity on independent wall-clock epochs (`epoch_ms`) using Laplace-perturbed demand (`epsilon`) with cumulative privacy-budget freezing.

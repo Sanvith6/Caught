@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/hero-banner.svg" alt="Caught-Oblivious v1.1.0: Zero-Fork Differentially Private KV-Cache Isolation for Multi-Tenant vLLM" width="100%">
+  <img src="docs/assets/hero-banner.png" alt="Caught-Oblivious v1.1.0: Zero-Fork Differentially Private KV-Cache Isolation for Multi-Tenant vLLM" width="100%">
 </p>
 
 <p align="center">

@@ -23,8 +23,8 @@ jobs:
         with:
           command: build
           working-directory: crates/caught-kv-pyo3
-          args: --release --out ../../dist --find-interpreter -i python3.12
-          manylinux: 2_28
+          args: --release --out ../../dist -i python3.12
+          manylinux: "2_28"
 
       - name: Verify cp310-abi3 wheel tag
         run: |

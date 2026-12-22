@@ -1,0 +1,19 @@
+{
+  "benchmark": "trait_microbench",
+  "results": [
+    {
+      "pool_size": 256,
+      "cycles": 100000,
+      "stock_lru_ns_per_op": 33.50,
+      "caught_guarded_ns_per_op": 200.99,
+      "overhead_ratio": 6.00
+    },
+    {
+      "pool_size": 2048,
+      "cycles": 100000,
+      "stock_lru_ns_per_op": 58.91,
+      "caught_guarded_ns_per_op": 159.82,
+      "overhead_ratio": 2.71
+    }
+  ]
+}

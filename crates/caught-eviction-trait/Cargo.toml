@@ -1,0 +1,8 @@
+[package]
+name = "caught-eviction-trait"
+version = "2.0.0-alpha1"
+edition = "2021"
+license = "Apache-2.0"
+description = "Pure-Rust EvictionPolicy trait, StockLruPolicy baseline, and FailClosedPolicy guard (zero Python/PyO3 deps)"
+
+[dependencies]

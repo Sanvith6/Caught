@@ -4,12 +4,14 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use std::collections::{HashMap, HashSet, VecDeque};
 
-mod dp_epoch;
-mod lease;
-mod sentinel;
+pub mod dp_epoch;
+pub mod lease;
+pub mod sentinel;
+pub mod trait_adapter;
 use dp_epoch::{DpEpochController, DpLeaseConfig};
 use lease::{LeaseMode, LeasePlane};
 use sentinel::{Sentinel, SentinelConfig};
+pub use trait_adapter::{CaughtObliviousPolicy, RustTraitPolicy};
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -1109,5 +1111,6 @@ impl NativeCaughtQueue {
 #[pymodule]
 fn caught_kv_pyo3(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<NativeCaughtQueue>()?;
+    m.add_class::<RustTraitPolicy>()?;
     Ok(())
 }

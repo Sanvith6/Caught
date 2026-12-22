@@ -1,0 +1,29 @@
+# Kustomize strategic-merge patch attaching Caught-Oblivious to an existing
+# vLLM Deployment or llm-d InferencePool worker pod template.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-worker
+spec:
+  template:
+    spec:
+      containers:
+        - name: vllm
+          env:
+            - name: VLLM_PLUGINS
+              value: caught_kv
+            - name: CAUGHT_CONFIG
+              value: /etc/caught/caught.yaml
+            - name: CAUGHT_SCRATCH_RESERVE
+              value: "384"
+          volumeMounts:
+            - name: caught-config
+              mountPath: /etc/caught
+              readOnly: true
+      volumes:
+        - name: caught-config
+          configMap:
+            name: caught-config
+            items:
+              - key: caught.yaml
+                path: caught.yaml

@@ -11,6 +11,7 @@ use std::process::Command;
 fn seed() -> String {
     std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("policies/seed_v2.rs"))
         .expect("seed source")
+        .replace("\r\n", "\n")
 }
 
 fn trace(keys: &[u64]) -> Trace {

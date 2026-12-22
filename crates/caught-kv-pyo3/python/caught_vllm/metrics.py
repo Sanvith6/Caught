@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 _VALID_LOCK_REASONS = ("track1_mirror_sweep", "track2_slow_drip", "other")
+SCHEMA_VERSION = "1.1.1"
 
 
 def _normalize_reason(reason: str) -> str:
@@ -39,9 +41,16 @@ def _resolve_registry(registry: Any = None) -> Any:
 class CaughtMetrics:
     """Lazy, fail-closed Prometheus & atomic JSON snapshot exporter."""
 
-    def __init__(self, mode: str = "oblivious", total_blocks: int = 0, snapshot_path: str | None = None) -> None:
+    def __init__(
+        self,
+        mode: str = "oblivious",
+        total_blocks: int = 0,
+        snapshot_path: str | None = None,
+        max_total_epsilon: float = 50.0,
+    ) -> None:
         self.mode = mode
         self.total_blocks = total_blocks
+        self.max_total_epsilon = float(max_total_epsilon)
         self.snapshot_path = Path(snapshot_path) if snapshot_path else None
         self._initialized = False
         self._warned_prom = False
@@ -130,7 +139,12 @@ class CaughtMetrics:
                 print(f"[caught_vllm] WARN metrics_init_failed={type(exc).__name__}", flush=True)
             return False
 
-    def observe(self, lease_tel: dict[str, Any], fail_closed_fallbacks: int = 0) -> dict[str, Any]:
+    def observe(
+        self,
+        lease_tel: dict[str, Any],
+        fail_closed_fallbacks: int = 0,
+        max_total_epsilon: float | None = None,
+    ) -> dict[str, Any]:
         """Update Prometheus collectors and optional atomic JSON snapshot (fail-closed, zero-PII)."""
         epochs = int(lease_tel.get("epochs_completed", 0) or 0)
         locked = int(lease_tel.get("sentinel_locked_tenants", 0) or 0)
@@ -140,8 +154,15 @@ class CaughtMetrics:
         sync_cnt = int(lease_tel.get("sync_cross_tenant_evictions", 0) or 0)
         emerg_cnt = int(lease_tel.get("emergency_cross_evictions", 0) or 0)
         sentinel_tenants = lease_tel.get("sentinel_tenants") or {}
+        dp_budget_spent = float(lease_tel.get("cumulative_epsilon", 0.0) or 0.0)
+        budget_cap = float(max_total_epsilon if max_total_epsilon is not None else self.max_total_epsilon)
+        dp_budget_remaining = max(0.0, round(budget_cap - dp_budget_spent, 6))
 
         lock_reasons: dict[str, str] = {}
+        sentinel_locks_by_track: dict[str, int] = {
+            "track1_mirror_sweep": 0,
+            "track2_slow_drip": 0,
+        }
         new_locks: list[str] = []
         for tid_raw, info in sentinel_tenants.items():
             try:
@@ -150,6 +171,7 @@ class CaughtMetrics:
                 reason = _normalize_reason(str(info[1]))
                 if is_locked:
                     lock_reasons[f"0x{(tid_int & 0xFFFFFFFFFFFF):012x}"] = reason
+                    sentinel_locks_by_track[reason] = sentinel_locks_by_track.get(reason, 0) + 1
                     if tid_int not in self._seen_locked_tids:
                         self._seen_locked_tids.add(tid_int)
                         new_locks.append(reason)
@@ -157,16 +179,22 @@ class CaughtMetrics:
                 continue
 
         snapshot = {
+            "schema_version": SCHEMA_VERSION,
             "timestamp": time.time(),
             "mode": self.mode,
             "total_blocks": self.total_blocks,
             "dp_epochs_total": epochs,
+            "dp_budget_spent": round(dp_budget_spent, 6),
+            "dp_budget_remaining": dp_budget_remaining,
             "active_tenants": active,
+            "active_tenants_total": active,
             "locked_tenants": locked,
+            "locked_tenants_total": locked,
             "sum_leases_blocks": sum_leases,
             "fail_closed_fallbacks": int(fail_closed_fallbacks),
             "sync_fallbacks": sync_cnt,
             "emergency_fallbacks": emerg_cnt,
+            "sentinel_locks_by_track": sentinel_locks_by_track,
             "lock_reasons": lock_reasons,
         }
         self._last_snapshot = snapshot
@@ -211,3 +239,60 @@ class CaughtMetrics:
                     print(f"[caught_vllm] WARN snapshot_write_failed={type(exc).__name__}", flush=True)
 
         return snapshot
+
+
+_SIGNAL_FLUSH_CALLBACKS: list[Callable[[], None]] = []
+_SIGNAL_HOOKS_INSTALLED = False
+_SIGNAL_PREV_HANDLERS: dict[int, Any] = {}
+_SIGNAL_FLUSH_IN_PROGRESS = False
+
+
+def reset_signal_flush_hooks() -> None:
+    """Clear registered signal callbacks (for unit tests)."""
+    _SIGNAL_FLUSH_CALLBACKS.clear()
+
+
+def install_signal_flush_handlers(flush_fn: Callable[[], None]) -> bool:
+    """Register a best-effort flush callback chained onto SIGTERM and SIGINT.
+
+    Never breaks vLLM's own signal handling: invokes the previous callable handler
+    (or restores SIG_DFL and re-raises) after a single atomic best-effort flush.
+    Safe no-op outside the main thread.
+    """
+    global _SIGNAL_HOOKS_INSTALLED
+    _SIGNAL_FLUSH_CALLBACKS.append(flush_fn)
+    if _SIGNAL_HOOKS_INSTALLED:
+        return True
+
+    def _chained_handler(signum: int, frame: Any) -> None:
+        global _SIGNAL_FLUSH_IN_PROGRESS
+        if not _SIGNAL_FLUSH_IN_PROGRESS:
+            _SIGNAL_FLUSH_IN_PROGRESS = True
+            try:
+                for cb in list(_SIGNAL_FLUSH_CALLBACKS):
+                    try:
+                        cb()
+                    except Exception:
+                        continue
+            finally:
+                _SIGNAL_FLUSH_IN_PROGRESS = False
+
+        prev = _SIGNAL_PREV_HANDLERS.get(signum, signal.SIG_DFL)
+        if callable(prev):
+            prev(signum, frame)
+        elif prev == signal.SIG_DFL:
+            signal.signal(signum, signal.SIG_DFL)
+            os.kill(os.getpid(), signum)
+
+    try:
+        for sig_name in ("SIGTERM", "SIGINT"):
+            sig = getattr(signal, sig_name, None)
+            if sig is None:
+                continue
+            _SIGNAL_PREV_HANDLERS[int(sig)] = signal.getsignal(sig)
+            signal.signal(sig, _chained_handler)
+        _SIGNAL_HOOKS_INSTALLED = True
+        return True
+    except (ValueError, OSError):
+        # Not on main thread or unsupported platform signal
+        return False

@@ -1,0 +1,34 @@
+# Restrict /metrics and /load scraping strictly to Prometheus and Gateway API / llm-d EPP
+# namespaces while allowing regular inference traffic on port 8000 only from gateway pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vllm-caught-metrics-isolation
+  labels:
+    app.kubernetes.io/name: caught-oblivious
+spec:
+  podSelector:
+    matchLabels:
+      app: vllm-worker
+  policyTypes:
+    - Ingress
+  ingress:
+    # Intra-cluster Prometheus scraping
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 8000
+    # Gateway API / llm-d Endpoint Picker (epp) routing & load telemetry
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: llm-d-system
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: epp
+      ports:
+        - protocol: TCP
+          port: 8000

@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: caught-config
+  labels:
+    app.kubernetes.io/name: caught-oblivious
+    app.kubernetes.io/version: "1.1.1"
+data:
+  caught.yaml: |
+    # Pre-tuned for 24 GB+ 7B serving (match epoch_ms to median prefill/turn cadence).
+    # For <1B models, lower epoch_ms to ~1000.0.
+    # Keep total_blocks >= elastic_cap + peak_in_flight_active_blocks (size scratch_reserve
+    # via CAUGHT_SCRATCH_RESERVE env var, e.g. 384 on 24 GB L4 2,048-block pools).
+    mode: oblivious
+
+    dp:
+      epsilon: 0.50
+      delta: 0.00001
+      epoch_ms: 20000.0
+      min_lease_blocks: 48
+
+    sentinel:
+      min_track1_reprobes: 6
+      mirror_pair_threshold: 4
+
+    safety:
+      fail_closed_fallback: true
+      zero_pii_telemetry: true
+
+    telemetry:
+      snapshot_path: "/tmp/caught_telemetry_snapshot.json"

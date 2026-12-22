@@ -11,14 +11,22 @@ permissions:
 
 jobs:
   build-linux-wheels:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64
+          - os: ubuntu-24.04-arm
+            target: aarch64
+    runs-on: ${{ matrix.os }}
     env:
       RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Build manylinux cp310-abi3 wheel with maturin
+      - name: Build manylinux cp310-abi3 wheel with maturin (${{ matrix.target }})
         uses: PyO3/maturin-action@v1
         with:
           command: build
@@ -26,15 +34,15 @@ jobs:
           args: --release --out ../../dist -i python3.12
           manylinux: "2_28"
 
-      - name: Verify cp310-abi3 wheel tag
+      - name: Verify cp310-abi3 wheel tag (${{ matrix.target }})
         run: |
           ls -la dist/
-          compgen -G "dist/*-cp310-abi3-manylinux*.whl" > /dev/null
+          compgen -G "dist/*-cp310-abi3-manylinux_2_28_${{ matrix.target }}.whl" > /dev/null
 
-      - name: Upload wheel artifacts
+      - name: Upload wheel artifacts (${{ matrix.target }})
         uses: actions/upload-artifact@v4
         with:
-          name: wheels-linux-cp310-abi3
+          name: wheels-linux-${{ matrix.target }}-cp310-abi3
           path: dist/*.whl
 
   publish-github-release:
@@ -51,6 +59,12 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Verify both x86_64 and aarch64 wheels exist
+        run: |
+          ls -la dist/
+          compgen -G "dist/*-cp310-abi3-manylinux_2_28_x86_64.whl" > /dev/null
+          compgen -G "dist/*-cp310-abi3-manylinux_2_28_aarch64.whl" > /dev/null
+
       - name: Generate SHA256SUMS
         run: |
           cd dist
@@ -64,3 +78,25 @@ jobs:
           files: |
             dist/*.whl
             dist/SHA256SUMS.txt
+
+  publish-pypi:
+    needs: publish-github-release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, 'rc') && !contains(github.ref_name, 'alpha') && vars.ENABLE_PYPI == 'true'
+    permissions:
+      id-token: write
+    environment:
+      name: pypi
+      url: https://pypi.org/p/caught-kv-pyo3
+    steps:
+      - name: Download wheels
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish to PyPI via OIDC Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/

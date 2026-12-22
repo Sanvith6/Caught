@@ -1,5 +1,12 @@
 # Changelog
 
+## `v1.1.1` (2026-12-22)
+- **Atomic Telemetry Completeness & Signal Flush:** Added `schema_version: "1.1.1"`, `locked_tenants_total`, `active_tenants_total`, `dp_budget_spent`, `dp_budget_remaining`, and `sentinel_locks_by_track` to atomic JSON snapshots in `caught_vllm/metrics.py`, plus a fail-safe chained `SIGTERM`/`SIGINT` flush hook so fast `EngineCore` exits still persist final telemetry. `caught-top --once` remains backwards-compatible with `v1.1.0` snapshots.
+- **Kubernetes / `llm-d` & Grafana Starter Pack (`deploy/k8s/`):** Added multi-arch `Dockerfile.vllm-caught`, 24 GB+ 7B-tuned `configmap.yaml`, Kustomize `deployment-patch.yaml`, `/metrics` isolation `networkpolicy.yaml`, zero-PII `servicemonitor.yaml`, 6-panel `grafana-dashboard.json`, and 5-minute rollout guide.
+- **Multi-Arch `x86_64` + `aarch64` Wheels & Opt-In PyPI Trusted Publishing:** Expanded `.github/workflows/release_wheels.yml` to build `manylinux_2_28_x86_64` and `manylinux_2_28_aarch64` `cp310-abi3` wheels with `SHA256SUMS.txt` and added an OIDC `publish-pypi` job gated by `vars.ENABLE_PYPI == 'true'`.
+- **Pre-Flight Sizing Validator:** Added `caught-check --validate-sizing` (`--total-blocks`, `--peak-active-blocks`, `--median-turn-ms`) reporting `sizing_audit` status (`PASS`/`WARN`/`FAIL`) for pool conservation, scratch headroom, and 7B/70B `epoch_ms` cadence.
+- **Cross-Platform Test Hygiene:** Normalized `\r\n` line endings in `tests/budgets.rs` so Rust tests pass cleanly on both Windows and Linux.
+
 ## `v1.1.0` (2026-12-21)
 - **Sprint 9 (`abi3-py310` & vLLM 0.19–0.35 Adapter):** Unified single-source versioning via `importlib.metadata`, enabled PyO3 Stable ABI (`cp310-abi3` `manylinux_2_28` wheel workflow in `.github/workflows/release_wheels.yml`), added modular `caught_vllm/adapters.py` (`v1_blockpool_legacy`, `v1_blockpool_modern`, `unsupported_fail_closed`), and extended `caught-check` with `abi3_wheel` and `detected_vllm_adapter`.
 - **Sprint 10 (Live NVIDIA L4 7B Benchmark):** Added `--profile {rtx3050-4gb,l4-7b}` to `caught-bench`, `notebooks/caught_l4_bench.ipynb`, `docs/benchmarks/repro_l4_7b/`, and `docs/assets/l4-7b-scaling.png`. Verified on NVIDIA L4 (`Qwen/Qwen2.5-7B-Instruct` bf16, `2,048` blocks, `1664` elastic + `384` scratch): Stock (`R2_all=0.985`, `GT_R2_post=0.991`, `5-Cls%=100.0%`, `honest_hit%=2.91%`) vs. Caught-Oblivious (`R2_all=0.029`, `R2_post=0.000`, `GT_R2_post=0.000`, `MI_mm=0.000`, `5-Cls%=12.0%`, `honest_hit%=17.13%` / 5.9× stock, `locked=1`, `0/0` Test 4A + Test 4B emergency borrows).

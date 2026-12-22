@@ -1,0 +1,85 @@
+{
+  "title": "Caught-Oblivious — Multi-Tenant vLLM Isolation",
+  "uid": "caught-oblivious-vllm",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["vllm", "kv-cache", "caught-oblivious", "zero-pii"],
+  "timezone": "browser",
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "KV Pool Conservation (Active / Cached / Virgin Blocks)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "caught_oblivious_sum_leases_blocks", "legendFormat": "Leased Blocks" },
+        { "expr": "caught_oblivious_active_tenants", "legendFormat": "Active Tenants" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Sentinel Locked Tenants & Track Breakdown",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "caught_oblivious_locked_tenants", "legendFormat": "Locked Tenants (gauge)" },
+        { "expr": "sum by (reason) (rate(caught_oblivious_sentinel_locks_total[5m]))", "legendFormat": "{{reason}}" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Fail-Closed / Emergency / Sync Fallback Counters (Alert > 0)",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        { "expr": "caught_oblivious_fail_closed_fallbacks_total", "legendFormat": "Fail-Closed" },
+        { "expr": "caught_oblivious_emergency_fallbacks_total", "legendFormat": "Emergency" },
+        { "expr": "caught_oblivious_sync_fallbacks_total", "legendFormat": "Sync" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Cross-Tenant Evictions (Target: 0)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        { "expr": "increase(caught_oblivious_sync_fallbacks_total[5m])", "legendFormat": "Cross-Tenant Sync Evictions" },
+        { "expr": "increase(caught_oblivious_emergency_fallbacks_total[5m])", "legendFormat": "Emergency Borrows" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "DP Rebalance Epochs & Remaining Privacy Budget",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        { "expr": "rate(caught_oblivious_dp_epochs_total[5m])", "legendFormat": "DP Epochs / s" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Honest Cache Hit / Reuse Rate (vLLM Prefix Cache)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "rate(vllm:prefix_cache_hits_total[5m]) / clamp_min(rate(vllm:prefix_cache_queries_total[5m]), 1)",
+          "legendFormat": "Prefix Cache Hit Ratio"
+        }
+      ]
+    }
+  ]
+}

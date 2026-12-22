@@ -127,6 +127,124 @@ def run_check() -> tuple[dict[str, Any], int]:
     return report, 0 if report["ok"] else 1
 
 
+def validate_sizing(
+    cfg_dict: dict[str, Any] | None,
+    *,
+    total_blocks: int,
+    peak_active_blocks: int | None = None,
+    median_turn_ms: int | None = None,
+    scratch_reserve: int | None = None,
+    elastic_cap: int | None = None,
+    dormant_after_epochs: int | None = None,
+) -> dict[str, Any]:
+    """Validate KV capacity headroom and epoch_ms cadence against model workload."""
+    if total_blocks <= 0:
+        return {
+            "status": "FAIL",
+            "total_blocks": total_blocks,
+            "elastic_cap": elastic_cap,
+            "scratch_reserve": scratch_reserve,
+            "peak_active_blocks": peak_active_blocks,
+            "epoch_ms": None,
+            "dormant_after_epochs": None,
+            "median_turn_ms": median_turn_ms,
+            "checks": [],
+            "warnings": [],
+            "errors": [f"total_blocks must be > 0, got {total_blocks}"],
+        }
+
+    env_scratch = os.environ.get("CAUGHT_SCRATCH_RESERVE")
+    if scratch_reserve is None:
+        if env_scratch and env_scratch.strip():
+            scratch_reserve = int(env_scratch.strip())
+        else:
+            scratch_reserve = 384 if total_blocks >= 1024 else 48
+
+    env_elastic = os.environ.get("CAUGHT_ELASTIC_CAP")
+    if elastic_cap is None:
+        if env_elastic and env_elastic.strip():
+            elastic_cap = int(env_elastic.strip())
+        else:
+            elastic_cap = max(0, total_blocks - scratch_reserve)
+
+    env_dormant = os.environ.get("CAUGHT_DORMANT_AFTER_EPOCHS")
+    if dormant_after_epochs is None:
+        dormant_after_epochs = int(env_dormant.strip()) if (env_dormant and env_dormant.strip()) else 2
+
+    epoch_ms = float(((cfg_dict or {}).get("dp") or {}).get("epoch_ms", 550.0))
+
+    errors: list[str] = []
+    warnings: list[str] = []
+    checks: list[dict[str, Any]] = []
+
+    # Rule 1: Pool conservation
+    sum_cap = elastic_cap + scratch_reserve
+    if sum_cap > total_blocks:
+        msg = (
+            f"Overcommitted pool: elastic_cap ({elastic_cap}) + scratch_reserve ({scratch_reserve}) "
+            f"= {sum_cap} > total_blocks ({total_blocks})"
+        )
+        errors.append(msg)
+        checks.append({"name": "pool_conservation", "status": "FAIL", "detail": msg})
+    else:
+        checks.append({
+            "name": "pool_conservation",
+            "status": "PASS",
+            "detail": f"{elastic_cap} + {scratch_reserve} = {sum_cap} <= {total_blocks}",
+        })
+
+    # Rule 2: Scratch reserve vs peak in-flight active blocks
+    if peak_active_blocks is not None:
+        if scratch_reserve < peak_active_blocks:
+            msg = (
+                f"scratch_reserve ({scratch_reserve}) < peak_active_blocks ({peak_active_blocks}); "
+                f"predicts Test 4A emergency borrows. Set CAUGHT_SCRATCH_RESERVE >= {peak_active_blocks}."
+            )
+            warnings.append(msg)
+            checks.append({"name": "scratch_headroom", "status": "WARN", "detail": msg})
+        else:
+            checks.append({
+                "name": "scratch_headroom",
+                "status": "PASS",
+                "detail": f"scratch_reserve ({scratch_reserve}) >= peak_active_blocks ({peak_active_blocks})",
+            })
+
+    # Rule 3: epoch_ms cadence vs median turn latency
+    if median_turn_ms is not None and median_turn_ms > 0:
+        min_grace_ms = median_turn_ms * 1.5
+        actual_grace_ms = epoch_ms * dormant_after_epochs
+        if actual_grace_ms < min_grace_ms:
+            rec_epoch_ms = int(round((min_grace_ms / max(1, dormant_after_epochs)) + 0.4999))
+            msg = (
+                f"epoch_ms ({epoch_ms:g}) * dormant_after_epochs ({dormant_after_epochs}) = "
+                f"{actual_grace_ms:g} ms < {min_grace_ms:g} ms (1.5x median_turn_ms={median_turn_ms}). "
+                f"Active tenants may be reclaimed as dormant; recommend dp.epoch_ms >= {rec_epoch_ms}."
+            )
+            warnings.append(msg)
+            checks.append({"name": "epoch_cadence", "status": "WARN", "detail": msg})
+        else:
+            checks.append({
+                "name": "epoch_cadence",
+                "status": "PASS",
+                "detail": f"{actual_grace_ms:g} ms >= {min_grace_ms:g} ms (1.5x median_turn_ms)",
+            })
+
+    status = "FAIL" if errors else ("WARN" if warnings else "PASS")
+    return {
+        "status": status,
+        "total_blocks": total_blocks,
+        "elastic_cap": elastic_cap,
+        "scratch_reserve": scratch_reserve,
+        "peak_active_blocks": peak_active_blocks,
+        "epoch_ms": epoch_ms,
+        "dormant_after_epochs": dormant_after_epochs,
+        "median_turn_ms": median_turn_ms,
+        "checks": checks,
+        "warnings": warnings,
+        "errors": errors,
+    }
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="caught-check", description="Caught-Oblivious health & surface auditor")
     parser.add_argument("--audit-surface", default=None, help="Base URL for non-destructive multi-tenant surface audit")
@@ -137,8 +255,29 @@ def main(argv: list[str] | None = None) -> None:
         default=[],
         help="Repeatable 'Key: Value' header for staging gateway auth (values are never printed)",
     )
+    parser.add_argument("--validate-sizing", action="store_true", help="Validate KV capacity headroom & epoch_ms cadence")
+    parser.add_argument("--total-blocks", type=int, default=None, help="GPU KV block pool size (e.g. 2048)")
+    parser.add_argument("--peak-active-blocks", type=int, default=None, help="Peak concurrent in-flight blocks (e.g. 205)")
+    parser.add_argument("--median-turn-ms", type=int, default=None, help="Median prefill/turn latency in ms (e.g. 20000)")
+    parser.add_argument("--scratch-reserve", type=int, default=None, help="Override CAUGHT_SCRATCH_RESERVE for sizing check")
+    parser.add_argument("--elastic-cap", type=int, default=None, help="Override elastic capacity for sizing check")
     args = parser.parse_args(argv)
     report, code = run_check()
+    if args.validate_sizing:
+        t_blocks = args.total_blocks if args.total_blocks is not None else 256
+        sizing = validate_sizing(
+            report.get("config"),
+            total_blocks=t_blocks,
+            peak_active_blocks=args.peak_active_blocks,
+            median_turn_ms=args.median_turn_ms,
+            scratch_reserve=args.scratch_reserve,
+            elastic_cap=args.elastic_cap,
+        )
+        report["sizing_audit"] = sizing
+        if sizing["status"] == "FAIL":
+            report["ok"] = False
+            report["errors"].extend(sizing["errors"])
+            code = 1
     if args.audit_surface:
         try:
             hdrs = parse_headers(args.audit_header)
@@ -207,25 +346,34 @@ def parse_prometheus_text(text: str) -> dict[str, Any]:
 
 
 def load_top_snapshot(source: str) -> dict[str, Any]:
-    """Load snapshot from a JSON file path or Prometheus HTTP endpoint."""
+    """Load snapshot from a JSON file path (v1.1.0 or v1.1.1) or Prometheus HTTP endpoint."""
     if source.startswith("http://") or source.startswith("https://"):
         with urllib.request.urlopen(source, timeout=5.0) as resp:
             body = resp.read().decode("utf-8")
         return parse_prometheus_text(body)
     p = Path(source)
     data = json.loads(p.read_text(encoding="utf-8"))
-    return {
+    active_t = int(data.get("active_tenants_total", data.get("active_tenants", len(data.get("tenants") or {}))) or 0)
+    locked_t = int(data.get("locked_tenants_total", data.get("locked_tenants", data.get("sentinel_locked_tenants", 0))) or 0)
+    snap: dict[str, Any] = {
+        "schema_version": str(data.get("schema_version", "1.1.0")),
         "mode": data.get("mode", "oblivious"),
         "total_blocks": int(data.get("total_blocks", 0) or 0),
         "dp_epochs_total": int(data.get("dp_epochs_total", data.get("epochs_completed", 0)) or 0),
-        "active_tenants": int(data.get("active_tenants", len(data.get("tenants") or {})) or 0),
-        "locked_tenants": int(data.get("locked_tenants", data.get("sentinel_locked_tenants", 0)) or 0),
+        "dp_budget_spent": float(data.get("dp_budget_spent", data.get("cumulative_epsilon", 0.0)) or 0.0),
+        "dp_budget_remaining": data.get("dp_budget_remaining"),
+        "active_tenants": active_t,
+        "active_tenants_total": active_t,
+        "locked_tenants": locked_t,
+        "locked_tenants_total": locked_t,
         "sum_leases_blocks": int(data.get("sum_leases_blocks", data.get("sum_leases", 0)) or 0),
         "fail_closed_fallbacks": int(data.get("fail_closed_fallbacks", 0) or 0),
         "sync_fallbacks": int(data.get("sync_fallbacks", data.get("sync_cross_tenant_evictions", 0)) or 0),
         "emergency_fallbacks": int(data.get("emergency_fallbacks", data.get("emergency_cross_evictions", 0)) or 0),
+        "sentinel_locks_by_track": data.get("sentinel_locks_by_track") or {},
         "lock_reasons": data.get("lock_reasons") or {},
     }
+    return snap
 
 
 def format_top_table(snap: dict[str, Any]) -> str:

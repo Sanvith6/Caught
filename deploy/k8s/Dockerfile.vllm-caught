@@ -1,0 +1,22 @@
+# Minimal extension image layering Caught-Oblivious onto upstream vLLM.
+# Supports both amd64 (x86_64) and arm64 (aarch64) via prebuilt cp310-abi3 wheels.
+ARG VLLM_BASE_IMAGE=vllm/vllm-openai:latest
+FROM ${VLLM_BASE_IMAGE}
+
+ARG CAUGHT_VERSION=1.1.1
+ARG TARGETARCH
+
+ENV VLLM_PLUGINS=caught_kv \
+    CAUGHT_CONFIG=/etc/caught/caught.yaml \
+    PYTHONUNBUFFERED=1
+
+RUN set -eux; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64|x86_64) WHEEL_ARCH="x86_64" ;; \
+      arm64|aarch64) WHEEL_ARCH="aarch64" ;; \
+      *) echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    pip install --no-cache-dir \
+      "https://github.com/Sanvith6/Caught/releases/download/v${CAUGHT_VERSION}/caught_kv_pyo3-${CAUGHT_VERSION}-cp310-abi3-manylinux_2_28_${WHEEL_ARCH}.whl" \
+      "prometheus-client>=0.20.0"; \
+    caught-check

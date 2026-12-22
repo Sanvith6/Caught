@@ -134,12 +134,13 @@ pip install --force-reinstall --no-deps crates/caught-kv-pyo3/target/wheels/caug
 | Command | Purpose |
 | :--- | :--- |
 | `caught-check` | Verifies wheel version, `abi3_wheel`, `vLLM` adapter (`0.19–0.35`), config, and zero `.so` shadowing |
+| `caught-check --validate-sizing` | Pre-flight checks `elastic_cap + scratch_reserve <= total_blocks`, scratch headroom vs `--peak-active-blocks`, and `epoch_ms` vs `--median-turn-ms` |
 | `caught-check --audit-surface URL` | Non-destructive CI gate checking `/metrics`, `/load`, `cache_salt`, `kv_transfer_params`, and TLS |
-| `caught-top --source PATH\|URL --once` | Zero-PII terminal audit viewer reading JSON snapshots or Prometheus `/metrics` |
+| `caught-top --source PATH\|URL --once` | Zero-PII terminal audit viewer reading JSON snapshots (`v1.1.0` & `v1.1.1`) or Prometheus `/metrics` |
 | `caught-bench --suite cpu\|live-gpu` | Reproducible audit runner (`--profile rtx3050-4gb` or `--profile l4-7b`) |
 
 > [!TIP]
-> **Gateway HMAC `cache_salt` isolates *reads*; `Caught-Oblivious` isolates *evictions*.** See [`docs/gateway/`](docs/gateway/README.md) for drop-in [`fastapi_salt_proxy.py`](docs/gateway/fastapi_salt_proxy.py) and [`nginx_hardening.conf`](docs/gateway/nginx_hardening.conf) reference configs.
+> **Gateway HMAC `cache_salt` isolates *reads*; `Caught-Oblivious` isolates *evictions*.** See [`docs/gateway/`](docs/gateway/README.md) for drop-in [`fastapi_salt_proxy.py`](docs/gateway/fastapi_salt_proxy.py) and [`nginx_hardening.conf`](docs/gateway/nginx_hardening.conf) reference configs, and [`deploy/k8s/`](deploy/k8s/README.md) for the Kubernetes / `llm-d` starter pack (ConfigMap, NetworkPolicy, ServiceMonitor, and Grafana dashboard).
 
 ---
 

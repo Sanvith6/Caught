@@ -16,7 +16,7 @@ from caught_vllm.metrics import CaughtMetrics
 try:
     __version__ = _pkg_version("caught-kv-pyo3")
 except PackageNotFoundError:
-    __version__ = "1.1.0"
+    __version__ = "1.1.1"
 
 _FAIL_CLOSED_STATS: dict[str, Any] = {
     "fail_closed_fallbacks": 0,
@@ -164,7 +164,13 @@ def register() -> None:
                     disable_dp_noise=(mode == "elastic_no_dp"),
                 )
             active_q_holder.append(q)
-            m_exp = CaughtMetrics(mode=mode, total_blocks=len(blocks), snapshot_path=cfg.telemetry.snapshot_path)
+            max_eps_for_metrics = float(os.environ.get("CAUGHT_DP_MAX_EPSILON", "40.0"))
+            m_exp = CaughtMetrics(
+                mode=mode,
+                total_blocks=len(blocks),
+                snapshot_path=cfg.telemetry.snapshot_path,
+                max_total_epsilon=max_eps_for_metrics,
+            )
             m_exp.init()
             metrics_holder.append(m_exp)
             print(
@@ -224,6 +230,9 @@ def register() -> None:
 
             q._flush_report = _flush_report  # type: ignore[attr-defined]
             atexit.register(_dump_telemetry)
+            from caught_vllm.metrics import install_signal_flush_handlers
+
+            install_signal_flush_handlers(_dump_telemetry)
             return q
         except Exception as exc:
             if cfg.safety.fail_closed_fallback:

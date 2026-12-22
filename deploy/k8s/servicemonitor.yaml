@@ -1,0 +1,21 @@
+# Zero-PII Prometheus Operator ServiceMonitor for Caught-Oblivious metrics.
+# NOTE: All exported metrics are prefixed with `caught_oblivious_*` and contain
+# zero prompt text, user IDs, API keys, or raw cache_salt strings.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: caught-oblivious
+  labels:
+    app.kubernetes.io/name: caught-oblivious
+spec:
+  selector:
+    matchLabels:
+      app: vllm-worker
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: "caught_oblivious_.*"
+          action: keep
